@@ -2,7 +2,8 @@
 // The app calls it right after someone logs a package, posts a notice or sends a unit message.
 // It checks who is calling, reads the new row, and notifies:
 //   package  -> the people in that unit
-//   notice   -> management and the concierge (when someone else posted it)
+//   notice   -> everyone, when management or the concierge posted it;
+//               management and the concierge, when a tenant posted it
 //   message  -> the people in that unit
 // Needs two secrets: VAPID_PUBLIC_KEY and VAPID_PRIVATE_JWK (made on the setup page).
 // Uses only built-in web features, no libraries.
@@ -99,7 +100,10 @@ export async function handler(req: Request) {
   const b = q(row.building_id);
   let filter: string, title: string, text: string, url: string;
   if (body.kind === "notice") {
-    filter = `building_id=eq.${b}&approved=is.true&role=in.(staff,mgmt)`;
+    // A notice from management or the concierge goes to everyone; a tenant's notice only to them.
+    const mine = await (await rest(`members?building_id=eq.${b}&user_id=eq.${q(uid)}&approved=is.true&select=role`)).json();
+    const fromStaff = (mine as { role: string }[]).some((m) => m.role === "staff" || m.role === "mgmt");
+    filter = fromStaff ? `building_id=eq.${b}&approved=is.true` : `building_id=eq.${b}&approved=is.true&role=in.(staff,mgmt)`;
     title = "New notice · Nouvel avis";
     text = row.title; url = APP + "#noticeboard";
   } else if (body.kind === "message") {
