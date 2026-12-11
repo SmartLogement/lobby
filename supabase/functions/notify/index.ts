@@ -255,6 +255,12 @@ export async function handler(req: Request) {
     const who = await fetch(`${URL_}/auth/v1/user`, { headers: { apikey: PUBLISHABLE, Authorization: auth } });
     if (!who.ok) return json({ error: "sign in first" }, 401);
     const uid = (await who.json()).id as string;
+    // "Send me a test": goes only to the phones saved for the person asking.
+    if (body.kind === "test") {
+      const n = (await (await rest(`push_subscriptions?user_id=eq.${q(uid)}&select=id`)).json() as unknown[]).length;
+      const sent = await sendTo([uid], { title: "SmartLogement", body: "Notifications work on this phone. · Les notifications fonctionnent sur ce téléphone.", url: APP });
+      return json({ phones: n, sent });
+    }
     const table = ({ package: "packages", notice: "notices", message: "unit_messages", repair: "repairs", entry: "entry_notices" } as Record<string, string>)[body.kind ?? ""];
     if (!table || !/^[0-9a-f-]{36}$/.test(body.id ?? "")) return json({ error: "bad request" }, 400);
     const row = (await (await rest(`${table}?id=eq.${q(body.id!)}&select=*`)).json())?.[0];
