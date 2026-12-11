@@ -7,7 +7,8 @@
 //               management and the concierge, when a tenant posted it
 //   repair   -> management and the concierge for a new request; the unit when its status changes
 //   entry    -> the unit for a new entry notice; management and the concierge for the unit's answer
-//   due      -> once a day, called by the database: jobs that are due, to management and the concierge
+//   due      -> once a day, called by the database: jobs that are due, to management and the concierge;
+//               also forgets the phones of people who were removed
 // Notification keys: the VAPID_PUBLIC_KEY and VAPID_PRIVATE_JWK secrets if they're set; otherwise the
 // function makes its own pair once and keeps it in the private push_keys table, so nobody has to copy keys.
 // Uses only built-in web features, no libraries.
@@ -158,7 +159,18 @@ async function runDue() {
     });
     await rest(`jobs?id=in.(${list.map((j) => q(j.id)).join(",")})`, { method: "PATCH", body: JSON.stringify({ reminded_on: today }) });
   }
-  return json({ jobs: jobs.length, sent });
+  return json({ jobs: jobs.length, sent, cleaned: await cleanSubs() });
+}
+
+// Phones of people who were removed from every building stop being kept.
+async function cleanSubs() {
+  const mem = await (await rest("members?select=user_id")).json();
+  const subs = await (await rest("push_subscriptions?select=id,user_id")).json();
+  if (!Array.isArray(mem) || !Array.isArray(subs) || !mem.length) return 0;
+  const keep = new Set(mem.map((m: { user_id: string }) => m.user_id));
+  const gone = (subs as { id: string; user_id: string }[]).filter((s) => !keep.has(s.user_id)).map((s) => s.id);
+  for (let i = 0; i < gone.length; i += 50) await rest(`push_subscriptions?id=in.(${gone.slice(i, i + 50).map(q).join(",")})`, { method: "DELETE" });
+  return gone.length;
 }
 
 export async function handler(req: Request) {

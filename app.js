@@ -194,6 +194,16 @@ function myAlerts(){const out=[];if(me.role==="tenant")for(const[id,p]of data.pa
   if(!isStaff())for(const x of data.messages.values())if(ms(x.sent_at)>seen.msg&&x.sent_by!==uid)out.push({at:ms(x.sent_at),txt:t("alertMsg",{x:x.title})});moreAlerts(out);return out.sort((a,b)=>b.at-a.at)}
 const shown=new Set();
 function parcelCard(id,p){const isNew=!shown.has(id);shown.add(id);return`<article class="parcel${isNew?" new":""}"><div class="label"><b>${esc(cname(p.carrier))}</b><span>${esc(t(p.size))}${p.name_on_label?" · "+esc(p.name_on_label):""}</span></div><div class="meta"><strong>${esc(spotT(p.spot))}</strong>${me.role!=="tenant"?" · "+esc(t("unitN",{u:p.unit})):""}<br>${esc(ago(p.logged_at))} · ${esc(t("by",{w:who(p.logged_by)}))}${p.note?"<br>"+esc(p.note):""}${isStaff()||p.logged_by===uid?` <button class="linkbtn" type="button" data-delpk="${esc(id)}">${esc(t("delPk"))}</button>`:""}</div><button class="btn" type="button" data-pick="${esc(id)}">${esc(me.role==="tenant"?t("markPicked"):t("markPickedOther"))}</button></article>`}
+/* ---------- sounds ---------- */
+const bootAt=Date.now();let lastChime=0,actx=null;
+const soundOn=()=>ls.get("sl.sound",true)!==false;
+function audio(){try{if(!actx){const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;actx=new C()}if(actx.state==="suspended")actx.resume().catch(()=>{});return actx}catch(e){return null}}
+["pointerdown","keydown"].forEach(ev=>document.addEventListener(ev,()=>{if(soundOn())audio()},{passive:true}));
+function chime(urgent){if(!soundOn()||document.hidden)return;const c=audio();if(!c||c.state!=="running")return;
+  const notes=urgent?[[660,0],[880,.18],[660,.36],[880,.54]]:[[880,0],[1318.5,.12]],peak=urgent?.16:.06,len=urgent?.22:.45;
+  for(const[f,at]of notes){const o=c.createOscillator(),g=c.createGain(),t0=c.currentTime+at;o.type=urgent?"triangle":"sine";o.frequency.value=f;
+    g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(peak,t0+.02);g.gain.exponentialRampToValueAtTime(.0001,t0+len);o.connect(g).connect(c.destination);o.start(t0);o.stop(t0+len+.05)}}
+function chimeCheck(al){const newest=al.reduce((m,x)=>Math.max(m,x.at||0),0);if(newest>Math.max(lastChime,bootAt)){lastChime=newest;chime(false)}}
 function render(){
   if(!me||!building)return;texts();
   $("bname").textContent=building.name;
@@ -219,7 +229,7 @@ function render(){
   if(me.role==="mgmt"){const ms_=[...data.members.values()],pend=ms_.filter(m=>!m.approved),appr=ms_.filter(m=>m.approved).sort((a,b)=>a.unit.localeCompare(b.unit,undefined,{numeric:true}));
     $("cntMb").textContent=pend.length?"("+pend.length+")":"";
     $("pending").innerHTML=pend.length?pend.map(m=>`<li><span class="unit">${esc(m.unit)}</span><div><strong>${esc(m.display_name||t("neighbour"))}</strong><div class="sub">${esc(ago(m.joined_at))}</div></div><div class="row"><button class="btn" type="button" data-approve="${esc(m.user_id)}">${esc(t("approve"))}</button><button class="btn ghost" type="button" data-decline="${esc(m.user_id)}">${esc(t("decline"))}</button></div></li>`).join(""):`<li class="sub" style="display:block">${esc(t("nonePending"))}</li>`;
-    $("memberList").innerHTML=appr.map(m=>`<li><span class="unit">${esc(m.unit)}</span><div><strong>${esc(m.display_name||t("neighbour"))}</strong></div>${m.user_id===uid?`<span class="sub">${esc(t(m.role))}</span>`:`<select data-role="${esc(m.user_id)}" aria-label="${esc(t("roleL"))}">${ROLES.map(r=>`<option value="${r}"${r===m.role?" selected":""}>${esc(t(r))}</option>`).join("")}</select>`}</li>`).join("");
+    $("memberList").innerHTML=appr.map(m=>`<li><span class="unit">${esc(m.unit)}</span><div><strong>${esc(m.display_name||t("neighbour"))}</strong></div>${m.user_id===uid?`<span class="sub">${esc(t(m.role))}</span>`:`<div class="row"><select data-role="${esc(m.user_id)}" aria-label="${esc(t("roleL"))}">${ROLES.map(r=>`<option value="${r}"${r===m.role?" selected":""}>${esc(t(r))}</option>`).join("")}</select><button class="linkbtn" type="button" data-rmmember="${esc(m.user_id)}" aria-label="${esc(t("rmMemberL",{u:m.unit}))}">${esc(t("remove"))}</button></div>`}</li>`).join("");
     $("joinCodeShow").textContent=building.join_code;$("linkShow").textContent=joinLink(building.join_code)}
   $("tabMsg").hidden=!msgsReady;
   if(msgsReady){const list=[...data.messages.values()].sort((a,b)=>ms(b.sent_at)-ms(a.sent_at));
@@ -229,7 +239,7 @@ function render(){
     $("msgForm").hidden=!isStaff();
     const unread=list.filter(x=>x.sent_by!==uid&&!isStaff()&&ms(x.sent_at)>seen.msg).length;$("cntMsg").textContent=unread?"("+unread+")":""}
   moreRender();
-  const al=myAlerts();$("badge").hidden=!al.length;$("badge").textContent=al.length;
+  const al=myAlerts();$("badge").hidden=!al.length;$("badge").textContent=al.length;chimeCheck(al);
   if(!$("bellSheet").hidden)$("alertList").innerHTML=al.length?al.map(a=>`<li>${esc(a.txt)}</li>`).join(""):`<li class="sub">${esc(t("noAlerts"))}</li>`;
 }
 function fillSelects(){const opt=(el,arr)=>{const v=el.value;el.innerHTML=arr.map(x=>`<option value="${x}">${esc(el.id==="pkSpot"?spotT(x):t(x))}</option>`).join("");if(v)el.value=v};opt($("pkSize"),SIZES);opt($("pkSpot"),SPOTS);opt($("nbCat"),CATS);if(!$("pkSize").value)$("pkSize").value="medium";
@@ -252,10 +262,12 @@ document.addEventListener("click",async e=>{
   const car=e.target.closest("[data-car]");if(car){carrier=car.dataset.car;document.querySelectorAll("[data-car]").forEach(b=>b.setAttribute("aria-pressed",b===car));return}
   const ap=e.target.closest("[data-approve]");if(ap){memberAct(ap.dataset.approve,"approve");return}
   const dc=e.target.closest("[data-decline]");if(dc){memberAct(dc.dataset.decline,"delete");return}
+  const rm=e.target.closest("[data-rmmember]");if(rm){const id=rm.dataset.rmmember,m=data.members.get(id);if(!m||id===uid)return;if(!confirm(t("rmMemberQ",{u:m.unit,n:m.display_name||t("neighbour")})))return;await memberAct(id,"delete");$("mbMsg").textContent=t("rmMemberDone",{u:m.unit});return}
 });
 document.addEventListener("change",e=>{const r=e.target.closest("select[data-role]");if(r)memberAct(r.dataset.role,"role",r.value)});
 $("copyInvite").onclick=()=>{const txt=t("invite",{l:joinLink(building.join_code),c:building.join_code});const done=()=>$("mbMsg").textContent=t("copied");try{navigator.clipboard.writeText(txt).then(done,()=>{$("mbMsg").textContent=txt})}catch(err){$("mbMsg").textContent=txt}};
-$("whoBtn").onclick=()=>{$("whoH").textContent=$("whoBtn").textContent;$("whoInfo").textContent=isAnon?t("anonInfo"):t("whoInfo",{e:email});$("keepBox").hidden=!(isAnon&&CFG.google);renderPush();$("whoSheet").hidden=false;$("whoDone").focus()};
+$("whoBtn").onclick=()=>{$("whoH").textContent=$("whoBtn").textContent;$("whoInfo").textContent=isAnon?t("anonInfo"):t("whoInfo",{e:email});$("keepBox").hidden=!(isAnon&&CFG.google);renderPush();$("soundChk").checked=soundOn();$("whoSheet").hidden=false;$("whoDone").focus()};
+$("soundChk").onchange=e=>{ls.set("sl.sound",e.target.checked);if(e.target.checked){audio();setTimeout(()=>chime(false),60)}};
 $("whoDone").onclick=()=>{$("whoSheet").hidden=true;$("whoBtn").focus()};
 $("bellBtn").onclick=()=>{$("bellSheet").hidden=false;render();$("bellDone").focus()};
 $("bellDone").onclick=()=>{seen={...seen,nb:Date.now(),msg:Date.now(),rp:Date.now(),en:Date.now(),pk:[...data.packages].filter(([,p])=>!p.picked_up_at&&p.unit===me.unit).map(([id])=>id)};ls.set("lobby.seen."+uid,seen);$("bellSheet").hidden=true;render();$("bellBtn").focus()};
@@ -267,7 +279,7 @@ texts();
 
 /* ---------- phase 2: repairs, entry notices, jobs, urgent alerts, building info ---------- */
 // Each part turns on by itself once database update 5 has run; until then its tab stays hidden.
-Object.assign(T.en,{bldAlt:"The front of our building at 1425 Rue Beaubien Est",tabRp:"Repairs",tabInfo:"Info",tabJobs:"Jobs",
+Object.assign(T.en,{soundH:"Sound",soundL:"Play a light sound for new alerts while the app is open",rmMemberL:"Remove unit {u}",rmMemberQ:"Remove unit {u} ({n}) from SmartLogement?\n\nThey stop getting alerts right away and would have to join again to get back in.",rmMemberDone:"Unit {u} was removed.",bldAlt:"The front of our building at 1425 Rue Beaubien Est",tabRp:"Repairs",tabInfo:"Info",tabJobs:"Jobs",
   rpMine:"Repairs for unit {u}",rpAll:"Repair requests",rpOpen:"Open",rpDone:"Done",rpNone:"No repair requests here.",rpNew:"Report a repair",rpNote:"Management and the concierge get a notification. You get one each time the status changes.",rpWhat:"What needs fixing?",rpPhoto:"Photo",rpSend:"Send the request",rpSent:"Sent. Management and the concierge are notified.",rpPhotoFail:"That photo didn't upload. Try another photo, or send without one.",rpWhen:"When",rpNoteU:"Note to the unit",rpSave:"Save and notify the unit",rpSaved:"Saved. The unit is notified.",rpBy:"Reported by {w}",rpRemoved:"Repair request removed.",rpDelQ:"Remove this repair request? Only do this if it was sent by mistake.",
   st_new:"New",st_received:"Received",st_scheduled:"Scheduled",st_fixed:"Fixed",st_cancelled:"Closed",statusL:"Status",
   alertRpNew:"New repair request from unit {u}: {x}",alertRp:"Repair update: {x} is {s}",
@@ -277,7 +289,7 @@ Object.assign(T.en,{bldAlt:"The front of our building at 1425 Rue Beaubien Est",
   for_both:"Concierge and management",for_staff:"Concierge",for_mgmt:"Management",alertJobs:"{n} maintenance job(s) due",
   urgentBtn:"Urgent",urgH:"Send an urgent alert",urgNote:"It goes to every phone in the building right away. If the fire alarm is ringing, everyone follows the building's fire procedure. This app never replaces the alarm.",urgOwn:"Or write your own",urgSend:"Send to everyone",urgSent:"Urgent alert sent to everyone.",urgQ:"Send this to everyone now?",cancel:"Cancel",urgent:"Urgent",dismiss:"Hide",
   tabInfoH:"Building info",infoEdit:"Edit this page",infoNote:"Lines that start with # become headings. Phone numbers become buttons you can tap to call.",infoEn:"English",infoFr:"French",saveBtn:"Save",infoSaved:"Saved.",infoUpd:"Updated {t}",infoEmpty:"Management hasn't added anything yet.",call:"Call"});
-Object.assign(T.fr,{bldAlt:"La façade de notre immeuble au 1425, rue Beaubien Est",tabRp:"Réparations",tabInfo:"Infos",tabJobs:"Entretien",
+Object.assign(T.fr,{soundH:"Son",soundL:"Jouer un son léger pour les nouvelles alertes quand l'application est ouverte",rmMemberL:"Retirer le logement {u}",rmMemberQ:"Retirer le logement {u} ({n}) de SmartLogement?\n\nCette personne ne reçoit plus d'alertes tout de suite et devra se joindre de nouveau pour revenir.",rmMemberDone:"Le logement {u} a été retiré.",bldAlt:"La façade de notre immeuble au 1425, rue Beaubien Est",tabRp:"Réparations",tabInfo:"Infos",tabJobs:"Entretien",
   rpMine:"Réparations pour le logement {u}",rpAll:"Demandes de réparation",rpOpen:"En cours",rpDone:"Terminées",rpNone:"Aucune demande de réparation ici.",rpNew:"Demander une réparation",rpNote:"La gestion et le concierge reçoivent une notification. Vous en recevez une à chaque changement.",rpWhat:"Qu'est-ce qui doit être réparé?",rpPhoto:"Photo",rpSend:"Envoyer la demande",rpSent:"Envoyé. La gestion et le concierge sont avisés.",rpPhotoFail:"La photo n'a pas été envoyée. Essayez une autre photo, ou envoyez sans photo.",rpWhen:"Quand",rpNoteU:"Note pour le logement",rpSave:"Enregistrer et aviser le logement",rpSaved:"Enregistré. Le logement est avisé.",rpBy:"Demandé par {w}",rpRemoved:"Demande retirée.",rpDelQ:"Retirer cette demande? Faites-le seulement si elle a été envoyée par erreur.",
   st_new:"Nouvelle",st_received:"Reçue",st_scheduled:"Prévue",st_fixed:"Réparée",st_cancelled:"Fermée",statusL:"Statut",
   alertRpNew:"Nouvelle demande de réparation du logement {u} : {x}",alertRp:"Réparation : {x} est {s}",
@@ -357,7 +369,7 @@ function moreRender(){
   const urg=[...data.notices.values()].filter(n=>n.urgent&&Date.now()-ms(n.posted_at)<12*3600e3&&ms(n.posted_at)>more.urgHideAt).sort((a,b)=>ms(b.posted_at)-ms(a.posted_at))[0];
   $("urgentBar").hidden=!urg;
   if(urg){$("urgTxt").innerHTML=`<strong>${esc(urg.title)}</strong>${urg.body?`<span>${esc(urg.body)}</span>`:""}<small>${esc(who(urg.posted_by))} · ${esc(ago(urg.posted_at))}</small>`;$("urgHideBtn").dataset.at=ms(urg.posted_at)}
-  for(const n of data.notices.values())if(n.urgent&&!more.urgSeen.has(n.id)){more.urgSeen.add(n.id);if(n.posted_by!==uid)toast(n.title)}
+  for(const n of data.notices.values())if(n.urgent&&!more.urgSeen.has(n.id)){more.urgSeen.add(n.id);if(n.posted_by!==uid){toast(n.title);if(ms(n.posted_at)>bootAt){lastChime=Math.max(lastChime,Date.now(),ms(n.posted_at));chime(true)}}}
   // repairs
   if(more.ready.rp){
     const all=[...more.repairs.values()].filter(r=>staff||r.unit===me.unit).sort((a,b)=>ms(b.created_at)-ms(a.created_at));
