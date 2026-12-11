@@ -20,7 +20,7 @@ function pickKey(json: string, legacy: string) {
 }
 const SECRET = pickKey("SUPABASE_SECRET_KEYS", "SUPABASE_SERVICE_ROLE_KEY");
 const PUBLISHABLE = pickKey("SUPABASE_PUBLISHABLE_KEYS", "SUPABASE_ANON_KEY");
-const APP = "https://smartlogement.github.io/lobby/";
+const APP = "https://smartlogement.ca/";
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
