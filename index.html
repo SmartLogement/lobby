@@ -35,6 +35,7 @@
   <nav class="tabs" id="tabs" aria-label="Sections" hidden>
     <a href="#packages" id="tabPk"><span data-t="tabPk">Packages</span><small id="cntPk"></small></a>
     <a href="#noticeboard" id="tabNb"><span data-t="tabNb">Noticeboard</span><small id="cntNb"></small></a>
+    <a href="#messages" id="tabMsg" hidden><span data-t="tabMsg">Messages</span><small id="cntMsg"></small></a>
     <a href="#members" id="tabMb" hidden><span data-t="tabMb">Members</span><small id="cntMb"></small></a>
   </nav>
   <div style="height:14px" id="padTop"></div>
@@ -43,7 +44,15 @@
 <section class="screen" id="sLoading"><p class="note" data-t="loading">Loading…</p></section>
 
 <section class="screen" id="sAuth" hidden>
-  <h2 data-t="signInH">Sign in</h2>
+  <h2 data-t="codeH">Join your building</h2>
+  <p class="note" data-t="codeNote">Enter the building code to join from this phone. No email needed.</p>
+  <form id="codeForm" novalidate>
+    <label for="aCode" data-t="joinCode">Join code</label>
+    <input id="aCode" autocomplete="off" autocapitalize="characters" maxlength="12">
+    <button class="btn" type="submit" data-t="cont">Continue</button>
+    <p class="msg" id="codeMsg" role="status"></p>
+  </form>
+  <h2 style="margin-top:36px" data-t="haveAcct">Already joined on another phone?</h2>
   <p class="note" data-t="signInNote">Sign in once on this phone to see your building's packages and notices.</p>
   <button class="btn google" id="googleBtn" type="button" hidden data-t="google">Continue with Google</button>
   <p class="or" id="orLine" hidden data-t="or">or</p>
@@ -79,6 +88,10 @@
 </section>
 
 <main id="sApp" hidden>
+  <div class="banner" id="pushBanner" hidden>
+    <p id="bannerTxt"></p>
+    <div class="row"><button class="btn" type="button" id="bannerOn" data-t="pushOn">Turn on notifications</button><button class="btn ghost" type="button" id="bannerLater" data-t="later">Not now</button></div>
+  </div>
   <section class="view" id="vPk">
     <div class="grid">
       <div>
@@ -136,6 +149,27 @@
     </div>
   </section>
 
+  <section class="view" id="vMsg" hidden>
+    <div class="grid">
+      <div>
+        <h2 id="msgH"></h2>
+        <div class="board" id="msgList"></div>
+      </div>
+      <form class="panel form side" id="msgForm" novalidate hidden>
+        <h2 data-t="sendMsgH">Message one unit</h2>
+        <p class="note" data-t="msgNote">Only the people in that unit see it, and their phones get a notification.</p>
+        <label for="msgUnit" data-t="unit">Unit</label>
+        <input id="msgUnit" inputmode="numeric" autocomplete="off" maxlength="6">
+        <label for="msgTitle" data-t="title">Title</label>
+        <input id="msgTitle" maxlength="120" autocomplete="off">
+        <label for="msgBody"><span data-t="details" style="font-weight:700;color:inherit">Details</span> <span data-t="optional">optional</span></label>
+        <textarea id="msgBody" maxlength="2000"></textarea>
+        <button class="btn" type="submit" data-t="sendMsg">Send</button>
+        <p class="msg" id="msgMsg" role="status"></p>
+      </form>
+    </div>
+  </section>
+
   <section class="view" id="vMb" hidden>
     <div class="grid">
       <div>
@@ -159,7 +193,16 @@
 <div class="sheet" id="whoSheet" hidden><div role="dialog" aria-modal="true" aria-labelledby="whoH">
   <h2 id="whoH"></h2>
   <p id="whoInfo" class="note"></p>
-  <button class="btn ghost" type="button" data-signout style="width:100%" data-t="signOut">Sign out</button>
+  <div id="pushBox" hidden>
+    <h3 data-t="pushH">Phone notifications</h3>
+    <p class="note" id="pushStatus"></p>
+    <button class="btn" type="button" id="pushBtn" style="width:100%" data-t="pushOn" hidden>Turn on notifications</button>
+  </div>
+  <div id="keepBox" hidden>
+    <p class="note" data-t="saveGoogleNote" style="margin-top:16px">Then you can get back in on a new phone.</p>
+    <button class="btn ghost" type="button" id="linkGoogle" style="width:100%" data-t="saveGoogle">Keep my account with Google</button>
+  </div>
+  <button class="btn ghost" type="button" data-signout style="width:100%;margin-top:16px" data-t="signOut">Sign out</button>
   <button class="btn" id="whoDone" type="button" style="width:100%;margin-top:10px" data-t="done">Done</button>
 </div></div>
 

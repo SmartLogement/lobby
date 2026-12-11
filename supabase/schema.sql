@@ -142,3 +142,49 @@ grant execute on function join_building(text, text, text), my_role(uuid), my_uni
 
 -- Live updates in the app.
 alter publication supabase_realtime add table packages, notices;
+
+-- Added in update 3.
+
+-- Messages from management or the concierge to one unit.
+create table if not exists unit_messages (
+  id uuid primary key default gen_random_uuid(),
+  building_id uuid not null references buildings(id) on delete cascade,
+  unit text not null check (unit = upper(trim(unit)) and char_length(unit) between 1 and 6),
+  title text not null check (char_length(title) between 1 and 120),
+  body text check (char_length(body) <= 2000),
+  sent_by uuid default auth.uid() references auth.users(id) on delete set null,
+  sent_at timestamptz not null default now()
+);
+create index if not exists unit_messages_lookup on unit_messages (building_id, unit, sent_at desc);
+alter table unit_messages enable row level security;
+
+drop policy if exists "the unit and staff read messages" on unit_messages;
+create policy "the unit and staff read messages" on unit_messages for select
+  using (my_role(building_id) in ('mgmt','staff') or unit = my_unit(building_id));
+drop policy if exists "management and concierge send messages" on unit_messages;
+create policy "management and concierge send messages" on unit_messages for insert
+  with check (my_role(building_id) in ('mgmt','staff') and sent_by = auth.uid());
+drop policy if exists "management or the sender removes messages" on unit_messages;
+create policy "management or the sender removes messages" on unit_messages for delete
+  using (my_role(building_id) = 'mgmt' or (sent_by = auth.uid() and my_role(building_id) = 'staff'));
+
+revoke all on unit_messages from anon;
+grant select, insert, delete on unit_messages to authenticated;
+
+-- Saving a phone for notifications. A phone that someone else used before moves to you.
+create or replace function save_push(ep text, key_p256dh text, key_auth text)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'not signed in'; end if;
+  if ep !~ '^https://' or char_length(ep) > 1000 then raise exception 'bad endpoint'; end if;
+  delete from push_subscriptions where endpoint = ep;
+  insert into push_subscriptions (user_id, endpoint, p256dh, auth)
+  values (auth.uid(), ep, key_p256dh, key_auth);
+end $$;
+revoke execute on function save_push(text, text, text) from public, anon;
+grant execute on function save_push(text, text, text) to authenticated;
+
+-- Live updates in the app.
+do $$ begin
+  alter publication supabase_realtime add table unit_messages;
+exception when duplicate_object then null; end $$;

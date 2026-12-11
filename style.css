@@ -85,3 +85,7 @@ details summary{cursor:pointer;font-weight:700;padding:10px 0;min-height:44px}
 .toast button{background:none;border:0;color:inherit;font-weight:700;text-decoration:underline;min-height:40px;cursor:pointer}
 .view[hidden]{display:none}
 @media(prefers-reduced-motion:no-preference){.parcel.new{animation:drop .5s ease-out}@keyframes drop{from{transform:translateY(-14px);opacity:0}}}
+
+.banner{background:var(--surf);border-inline-start:4px solid var(--brick);padding:12px max(4vw,16px);margin:0}
+.banner p{margin:0 0 8px}
+.banner .row .btn{min-height:44px}
