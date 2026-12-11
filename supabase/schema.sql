@@ -188,3 +188,55 @@ grant execute on function save_push(text, text, text) to authenticated;
 do $$ begin
   alter publication supabase_realtime add table unit_messages;
 exception when duplicate_object then null; end $$;
+
+-- ===== Update 4 =====
+-- SmartLogement update 4: phone codes, to move your account to the home screen app or another phone.
+-- No email needed. A code works once, for 15 minutes.
+-- Also lets a package be left with the neighbour who logged it.
+alter table packages drop constraint if exists packages_spot_check;
+alter table packages add constraint packages_spot_check check (spot in ('shelf','mailroom','desk','door','neighbour'));
+create table if not exists phone_codes (
+  code text primary key,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  created_at timestamptz not null default now()
+);
+alter table phone_codes enable row level security;
+revoke all on phone_codes from anon, authenticated;
+
+create or replace function make_phone_code() returns text
+language plpgsql security definer set search_path = public as $$
+declare c text;
+begin
+  if auth.uid() is null then raise exception 'not signed in'; end if;
+  if not exists (select 1 from members where user_id = auth.uid()) then
+    raise exception 'not a member';
+  end if;
+  delete from phone_codes where user_id = auth.uid() or created_at < now() - interval '15 minutes';
+  c := upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 8));
+  insert into phone_codes (code, user_id) values (c, auth.uid());
+  return c;
+end $$;
+
+create or replace function claim_phone_code(phone_code text) returns void
+language plpgsql security definer set search_path = public as $$
+declare src uuid; was_anon boolean; c text := upper(regexp_replace(coalesce(phone_code, ''), '[^0-9A-Za-z]', '', 'g'));
+begin
+  if auth.uid() is null then raise exception 'not signed in'; end if;
+  select user_id into src from phone_codes where code = c and created_at > now() - interval '15 minutes';
+  if src is null then raise exception 'bad code'; end if;
+  delete from phone_codes where code = c;
+  if src = auth.uid() then return; end if;
+  insert into members (user_id, building_id, unit, display_name, role, approved, joined_at)
+    select auth.uid(), building_id, unit, display_name, role, approved, joined_at from members where user_id = src
+  on conflict (user_id, building_id) do update
+    set unit = excluded.unit, display_name = excluded.display_name, role = excluded.role, approved = excluded.approved;
+  -- An account that only lived in one browser moves; an email or Google account keeps its place too.
+  select coalesce(is_anonymous, false) into was_anon from auth.users where id = src;
+  if was_anon then
+    delete from members where user_id = src;
+    delete from push_subscriptions where user_id = src;
+  end if;
+end $$;
+
+revoke execute on function make_phone_code(), claim_phone_code(text) from public, anon;
+grant execute on function make_phone_code(), claim_phone_code(text) to authenticated;
