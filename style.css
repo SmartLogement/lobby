@@ -1,10 +1,10 @@
 /* VOICE everyday: a friendly tool neighbours use between the elevator and the door
    IDEA the building's mailroom: kraft parcel slips and a noticeboard of paper notes
    PICTURE the parcels waiting for you, drawn as large kraft labels with tape
-   COLOUR brick-red header band (Montreal brick), kraft tan parcels, white or deep ground, blue for notices
+   COLOUR forest-green header band (#2E5E4E), kraft tan parcels, white or deep ground, blue for notices
    TYPE Archivo 800 for titles + Atkinson Hyperlegible for everything people read
    LAYOUT phone: header, tabs, your parcels, lobby list, form; laptop: list left, form right */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#15110e);--ink:light-dark(#1d1915,#f3ece5);--muted:light-dark(#655c55,#b9ada3);--line:light-dark(#e6dfd9,#3a302a);--surf:light-dark(#f6f2ee,#211a16);--band:light-dark(#a3321f,#4b1b12);--brick:light-dark(#a3321f,#ef7b63);--kraft:light-dark(#e3c294,#5e4729);--kink:light-dark(#3a2810,#f7e8d0);--tape:light-dark(#c9a46e,#7a5d38);--blue:light-dark(#1f57b5,#8ab4ff);--paper:light-dark(#fffdf8,#2a221d);--pin:light-dark(#fff3c4,#3d3418)}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#15110e);--ink:light-dark(#1d1915,#f3ece5);--muted:light-dark(#655c55,#b9ada3);--line:light-dark(#e6dfd9,#3a302a);--surf:light-dark(#f6f2ee,#211a16);--band:light-dark(#2e5e4e,#1d3b31);--brick:light-dark(#2e5e4e,#8fcbb3);--err:light-dark(#b3261e,#f2b8b5);--kraft:light-dark(#e3c294,#5e4729);--kink:light-dark(#3a2810,#f7e8d0);--tape:light-dark(#c9a46e,#7a5d38);--blue:light-dark(#1f57b5,#8ab4ff);--paper:light-dark(#fffdf8,#2a221d);--pin:light-dark(#fff3c4,#3d3418)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -15,8 +15,8 @@ button,input,select,textarea{font:inherit;color:inherit}
 .top{background:var(--band);color:#fff;padding:14px max(4vw,16px) 0}
 .row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .top .row{justify-content:space-between}
-.brand h1{font-size:clamp(28px,6vw,40px);font-weight:800}
-.brand p{margin:2px 0 0;opacity:.85;font-size:14px}
+.brand h1{font-size:clamp(24px,5.5vw,36px);font-weight:800}
+.brand p{margin:2px 0 0;color:#d4e8df;font-size:14px}
 .chip{border:1.5px solid rgba(255,255,255,.55);background:transparent;color:#fff;border-radius:999px;padding:8px 14px;min-height:44px;cursor:pointer}
 .chip:hover{background:rgba(255,255,255,.12)}
 .bell{position:relative;width:44px;padding:0;display:grid;place-items:center}
@@ -59,7 +59,7 @@ textarea{min-height:84px;resize:vertical}
 .seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .form .btn{width:100%;margin-top:16px}
 .msg{font-size:14px;margin:8px 0 0;min-height:1.4em}
-.msg.err{color:var(--brick)}
+.msg.err{color:var(--err)}
 .check{display:flex;gap:10px;align-items:center;font-weight:400}
 .check input{width:22px;min-height:22px;height:22px}
 .board{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}

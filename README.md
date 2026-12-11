@@ -1,4 +1,4 @@
-# Lobby
+# SmartLogement
 
 A small web app for one apartment building: package alerts and a noticeboard, in English and French.
 
