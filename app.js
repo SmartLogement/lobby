@@ -38,7 +38,9 @@ function show(id){["sLoading","sAuth","sJoin","sWait","sApp"].forEach(s=>$(s).hi
 let tt=null,undoFn=null;
 function toast(msg,undo){$("toastTxt").textContent=msg;undoFn=undo||null;$("toastBtn").hidden=!undo;$("toastBtn").textContent=t("undo");$("toast").hidden=false;clearTimeout(tt);tt=setTimeout(()=>{$("toast").hidden=true;undoFn=null},6000)}
 $("toastBtn").onclick=()=>{const f=undoFn;$("toast").hidden=true;undoFn=null;if(f)f()};
-const ok=r=>{if(r.error){console.error(r.error);toast(t("failed"));return false}return true};
+// Show the server's own words too, so a screenshot says what went wrong.
+const det=e=>{const x=e&&(e.message||e.msg||e.error_description||e.code);return x?" ("+String(x).slice(0,140)+")":""};
+const ok=r=>{if(r.error){console.error(r.error);toast(t("failed")+det(r.error));return false}return true};
 
 /* ---------- signing in and joining ---------- */
 async function afterAuth(session){
@@ -46,7 +48,7 @@ async function afterAuth(session){
   const u=session&&session.user;
   if(!u){uid=null;teardown();
     // Scanned the poster: make an account on this phone without asking for an email.
-    if(savedCode()&&!anonTried){anonTried=true;show("sLoading");texts();const r=await sb.auth.signInAnonymously();if(!r.error)return;console.error(r.error);$("codeMsg").className="msg err";$("codeMsg").textContent=t("anonFailed")}
+    if(savedCode()&&!anonTried){anonTried=true;show("sLoading");texts();const r=await sb.auth.signInAnonymously();if(!r.error)return;console.error(r.error);$("codeMsg").className="msg err";$("codeMsg").textContent=t("anonFailed")+det(r.error)}
     $("googleBtn").hidden=!CFG.google;$("orLine").hidden=!CFG.google;if(!$("aCode").value)$("aCode").value=savedCode();show("sAuth");texts();return}
   if(u.id===uid&&(loaded||busy===u.id))return;
   busy=u.id;try{await loadMe(u)}finally{busy=null}
@@ -54,7 +56,7 @@ async function afterAuth(session){
 async function loadMe(u){
   uid=u.id;email=u.email||"";isAnon=!!u.is_anonymous;seen={msg:Date.now(),...ls.get("lobby.seen."+uid,{nb:Date.now(),pk:[]})};
   const r=await sb.from("members").select("*").eq("user_id",uid);
-  if(r.error){console.error(r.error);show("sAuth");$("authMsg").textContent=t("failed");return}
+  if(r.error){console.error(r.error);show("sAuth");$("authMsg").textContent=t("failed")+det(r.error);return}
   me=r.data[0]||null;
   if(!me){if(!$("jCode").value)$("jCode").value=savedCode();show("sJoin");texts();return}
   if(!me.approved){show("sWait");texts();return}
@@ -68,13 +70,13 @@ $("googleBtn").onclick=()=>sb.auth.signInWithOAuth({provider:"google",options:{r
 $("codeForm").addEventListener("submit",async e=>{e.preventDefault();const c=$("aCode").value.trim().toUpperCase(),m=$("codeMsg");m.className="msg err";
   if(!/^[A-Z0-9]{3,12}$/.test(c)){m.textContent=t("errCode");$("aCode").focus();return}
   try{localStorage.setItem(CODE_KEY,c)}catch(x){}$("jCode").value=c;anonTried=true;
-  const r=await sb.auth.signInAnonymously();if(r.error){console.error(r.error);m.textContent=t("anonFailed")}});
-$("phoneForm").addEventListener("submit",async e=>{e.preventDefault();const c=$("pCode").value.toUpperCase().replace(/[^0-9A-Z]/g,""),m=$("pMsg");m.className="msg err";
+  const r=await sb.auth.signInAnonymously();if(r.error){console.error(r.error);m.textContent=t("anonFailed")+det(r.error)}});
+$("phoneForm").addEventListener("submit",async e=>{e.preventDefault();const c=$("pCode").value.toUpperCase().replace(/O/g,"0").replace(/[IL]/g,"1").replace(/[^0-9A-Z]/g,""),m=$("pMsg");m.className="msg err";
   if(c.length!==8){m.textContent=t("badPhoneCode");$("pCode").focus();return}
   m.className="msg";m.textContent=t("loading");claiming=true;anonTried=true;
-  try{const a=await sb.auth.signInAnonymously();if(a.error){console.error(a.error);m.className="msg err";m.textContent=t("anonFailed");return}
+  try{const a=await sb.auth.signInAnonymously();if(a.error){console.error(a.error);m.className="msg err";m.textContent=t("anonFailed")+det(a.error);return}
     const r=await sb.rpc("claim_phone_code",{phone_code:c});
-    if(r.error){console.error(r.error);await sb.auth.signOut();m.className="msg err";m.textContent=/bad code/.test(r.error.message||"")?t("badPhoneCode"):t("failed");return}
+    if(r.error){console.error(r.error);await sb.auth.signOut();m.className="msg err";m.textContent=/bad code/.test(r.error.message||"")?t("badPhoneCode"):t("failed")+det(r.error);return}
     m.textContent="";$("pCode").value=""}finally{claiming=false}
   uid=null;loaded=false;afterAuth((await sb.auth.getSession()).data.session)});
 const fmtCode=c=>c.slice(0,4)+" "+c.slice(4);
@@ -89,7 +91,7 @@ $("linkGoogle").onclick=async()=>{const r=await sb.auth.linkIdentity({provider:"
 $("joinForm").addEventListener("submit",async e=>{e.preventDefault();const c=$("jCode").value.trim().toUpperCase(),u=normUnit($("jUnit").value),m=$("joinMsg");m.className="msg err";
   if(!c){m.textContent=t("errCode");return}if(!u){m.textContent=t("errUnit");return}
   const r=await sb.rpc("join_building",{code:c,unit_no:u,name:$("jName").value.trim()});
-  if(r.error){m.textContent=/unknown code/.test(r.error.message||"")?t("badCode"):t("failed");return}
+  if(r.error){console.error(r.error);m.textContent=/unknown code/.test(r.error.message||"")?t("badCode"):t("failed")+det(r.error);return}
   try{localStorage.removeItem(CODE_KEY)}catch(e){}
   loaded=false;afterAuth((await sb.auth.getSession()).data.session)});
 $("recheck").onclick=async()=>{loaded=false;afterAuth((await sb.auth.getSession()).data.session)};
