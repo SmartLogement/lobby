@@ -92,3 +92,38 @@ details summary{cursor:pointer;font-weight:700;padding:10px 0;min-height:44px}
 
 .bigcode{font-size:40px;font-weight:800;letter-spacing:.12em;text-align:center;margin:18px 0;font-variant-numeric:tabular-nums;user-select:all}
 .sub .linkbtn,.meta .linkbtn{font-size:inherit;padding:0 4px;min-height:32px}
+/* phase 2: repairs, entry notices, jobs, urgent alerts, building info */
+.tabs{overflow-x:auto;white-space:nowrap;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.tabs::-webkit-scrollbar{display:none}
+.tabs a{flex:0 0 auto}
+.urgchip{background:var(--err);border-color:var(--err);color:light-dark(#fff,#1d1915);font-weight:700}
+.urgchip:hover{background:var(--err);filter:brightness(1.1)}
+.urgbar{display:flex;gap:12px;align-items:center;justify-content:space-between;background:light-dark(#b3261e,#601410);color:#fff;border-radius:12px;padding:14px 16px;margin:0 0 18px}
+.urgbar #urgTxt{display:grid;gap:4px;min-width:0}
+.urgbar span{white-space:pre-line;overflow-wrap:anywhere}
+.urgbar small{opacity:.85}
+.urgbar .chip{flex:0 0 auto}
+.slip.urgent{border:2px solid var(--err);box-shadow:0 3px 0 var(--err)}
+.slip.urgent::before{background:var(--err)}
+.urgtag{color:var(--err)}
+.btn.urg{background:var(--err);color:light-dark(#fff,#1d1915)}
+.presets{display:grid;gap:8px;margin:12px 0 4px}
+.presets .btn{margin-top:0;width:100%;text-align:start}
+.rp .stat{color:var(--brick)}
+.rp.st-new .stat{color:var(--err)}
+.rp.st-fixed,.rp.st-cancelled{opacity:.85}
+.rpimg{display:block;max-width:100%;max-height:320px;border-radius:8px;margin-top:10px;object-fit:cover}
+.rpctl{display:grid;gap:8px;margin-top:12px;padding-top:12px;border-top:1px dashed var(--line)}
+.rpctl label{display:grid;gap:4px;font-weight:700;font-size:14px}
+.rpctl input,.rpctl select{font:inherit;padding:8px 10px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);min-height:44px}
+.enans .btn{width:auto;flex:1 1 auto}
+.enmore{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.enmore input{flex:1 1 180px;font:inherit;padding:8px 10px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);min-height:44px}
+.enmore .btn{margin-top:0;width:auto}
+.unit.job{font-size:14px;min-width:84px}
+.unit.job.late{background:var(--err);color:light-dark(#fff,#1d1915)}
+.unit.job.today{background:var(--kraft);color:var(--kink)}
+#jobList .btn,#jobDoneList .btn{margin-top:0;width:auto}
+.info h3{margin:18px 0 6px}
+.info p{margin:4px 0;white-space:pre-line;overflow-wrap:anywhere}
+.info a.tel{font-weight:700;color:var(--blue);white-space:nowrap}

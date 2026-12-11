@@ -98,7 +98,7 @@ $("recheck").onclick=async()=>{loaded=false;afterAuth((await sb.auth.getSession(
 document.addEventListener("click",async e=>{if(e.target.closest("[data-signout]")){if(isAnon&&me&&me.approved&&!confirm(t("anonOut")))return;$("whoSheet").hidden=true;anonTried=true;await sb.auth.signOut();loaded=false;afterAuth(null)}});
 
 /* ---------- loading the building ---------- */
-function teardown(){if(chan){sb.removeChannel(chan);chan=null}data.packages.clear();data.notices.clear();data.members.clear();data.messages.clear();me=null;building=null;loaded=false}
+function teardown(){if(chan){sb.removeChannel(chan);chan=null}data.packages.clear();data.notices.clear();data.members.clear();data.messages.clear();me=null;building=null;loaded=false;moreClear();$("urgentBar").hidden=true}
 async function loadMembers(){const r=await sb.from("members").select("*").eq("building_id",me.building_id);if(ok(r)){data.members=new Map(r.data.map(m=>[m.user_id,m]));const mine=data.members.get(uid);if(mine)me=mine}}
 async function startApp(){
   if(chan){sb.removeChannel(chan);chan=null}
@@ -109,11 +109,14 @@ async function startApp(){
   building=b.data;data.packages=new Map(p.data.map(x=>[x.id,x]));data.notices=new Map(n.data.map(x=>[x.id,x]));
   // Messages need database update 3; until it runs, the Messages tab stays hidden.
   msgsReady=!g.error;data.messages=new Map(msgsReady?g.data.map(x=>[x.id,x]):[]);
+  // Repairs, entry notices, jobs, urgent alerts and building info need database update 5; each part stays hidden until it runs.
+  try{await moreLoad(bid)}catch(e){console.error(e)}
   const apply=(col,pl)=>{if(pl.eventType==="DELETE"){data[col].delete(pl.old.id)}else{const v=pl.new;const isNew=pl.eventType==="INSERT";data[col].set(v.id,v);if(col==="packages"&&isNew&&me.role==="tenant"&&v.unit===me.unit&&v.logged_by!==uid)toast(t("newPk",{u:v.unit}));if(col==="messages"&&isNew&&v.sent_by!==uid&&v.unit===me.unit)toast(t("newMsg",{x:v.title}))}render()};
   chan=sb.channel("lobby-"+bid)
     .on("postgres_changes",{event:"*",schema:"public",table:"packages",filter:"building_id=eq."+bid},pl=>apply("packages",pl))
     .on("postgres_changes",{event:"*",schema:"public",table:"notices",filter:"building_id=eq."+bid},pl=>apply("notices",pl));
   if(msgsReady)chan.on("postgres_changes",{event:"*",schema:"public",table:"unit_messages",filter:"building_id=eq."+bid},pl=>apply("messages",pl));
+  moreRealtime(chan,bid);
   chan.subscribe();
   loaded=true;show("sApp");fillSelects();route();render();initPush();
 }
@@ -183,7 +186,7 @@ function texts(){document.documentElement.lang=lang;document.querySelectorAll("[
   for(const b of[$("langBtn"),$("langBtn2")]){b.textContent=t("lang");b.setAttribute("aria-label",t("langName"))}}
 function myAlerts(){const out=[];if(me.role==="tenant")for(const[id,p]of data.packages)if(!p.picked_up_at&&p.unit===me.unit&&p.logged_by!==uid&&!seen.pk.includes(id))out.push({at:ms(p.logged_at),txt:t("alertPk",{spot:spotT(p.spot),t:ago(p.logged_at)})});
   for(const n of data.notices.values())if(ms(n.posted_at)>seen.nb&&n.posted_by!==uid)out.push({at:ms(n.posted_at),txt:t("alertNb",{x:n.title})});
-  if(!isStaff())for(const x of data.messages.values())if(ms(x.sent_at)>seen.msg&&x.sent_by!==uid)out.push({at:ms(x.sent_at),txt:t("alertMsg",{x:x.title})});return out.sort((a,b)=>b.at-a.at)}
+  if(!isStaff())for(const x of data.messages.values())if(ms(x.sent_at)>seen.msg&&x.sent_by!==uid)out.push({at:ms(x.sent_at),txt:t("alertMsg",{x:x.title})});moreAlerts(out);return out.sort((a,b)=>b.at-a.at)}
 const shown=new Set();
 function parcelCard(id,p){const isNew=!shown.has(id);shown.add(id);return`<article class="parcel${isNew?" new":""}"><div class="label"><b>${esc(cname(p.carrier))}</b><span>${esc(t(p.size))}${p.name_on_label?" · "+esc(p.name_on_label):""}</span></div><div class="meta"><strong>${esc(spotT(p.spot))}</strong>${me.role!=="tenant"?" · "+esc(t("unitN",{u:p.unit})):""}<br>${esc(ago(p.logged_at))} · ${esc(t("by",{w:who(p.logged_by)}))}${p.note?"<br>"+esc(p.note):""}${isStaff()||p.logged_by===uid?` <button class="linkbtn" type="button" data-delpk="${esc(id)}">${esc(t("delPk"))}</button>`:""}</div><button class="btn" type="button" data-pick="${esc(id)}">${esc(me.role==="tenant"?t("markPicked"):t("markPickedOther"))}</button></article>`}
 function render(){
@@ -203,7 +206,7 @@ function render(){
   const td=today(),all=[...data.notices].sort((a,b)=>(b[1].pinned-a[1].pinned)||(ms(b[1].posted_at)-ms(a[1].posted_at)));
   const live=all.filter(([,n])=>!(n.ends_on&&n.ends_on<td)),past=all.filter(([,n])=>n.ends_on&&n.ends_on<td),vis=live.filter(([,n])=>cat==="all"||n.category===cat);
   $("cats").innerHTML=["all",...CATS].map(c=>`<button type="button" data-cat="${c}" aria-pressed="${c===cat}">${esc(t(c))}</button>`).join("");
-  const slip=([id,n])=>{const canDel=me.role==="mgmt"||n.posted_by===uid;const dr=n.starts_on&&n.ends_on?t("dateRange",{a:dfmt(n.starts_on),b:dfmt(n.ends_on)}):n.starts_on?t("dateFrom",{a:dfmt(n.starts_on)}):n.ends_on?t("dateUntil",{a:dfmt(n.ends_on)}):"";return`<article class="slip${n.pinned?" pinned":""}"><span class="tag">${esc(t(n.category))}</span>${n.pinned?`<span class="tag" style="color:var(--brick)">${esc(t("pinned"))}</span>`:""}<h3>${esc(n.title)}</h3>${n.body?`<p>${esc(n.body)}</p>`:""}${dr?`<p class="dates">${esc(dr)}</p>`:""}<div class="foot"><span class="sub">${esc(who(n.posted_by))} · ${esc(ago(n.posted_at))}</span>${canDel?`<button class="linkbtn" type="button" data-del="${esc(id)}">${esc(t("remove"))}</button>`:""}</div></article>`};
+  const slip=([id,n])=>{const canDel=me.role==="mgmt"||n.posted_by===uid;const dr=n.starts_on&&n.ends_on?t("dateRange",{a:dfmt(n.starts_on),b:dfmt(n.ends_on)}):n.starts_on?t("dateFrom",{a:dfmt(n.starts_on)}):n.ends_on?t("dateUntil",{a:dfmt(n.ends_on)}):"";return`<article class="slip${n.pinned?" pinned":""}${n.urgent?" urgent":""}">${n.urgent?`<span class="tag urgtag">${esc(t("urgent"))}</span>`:""}<span class="tag">${esc(t(n.category))}</span>${n.pinned?`<span class="tag" style="color:var(--brick)">${esc(t("pinned"))}</span>`:""}<h3>${esc(n.title)}</h3>${n.body?`<p>${esc(n.body)}</p>`:""}${dr?`<p class="dates">${esc(dr)}</p>`:""}<div class="foot"><span class="sub">${esc(who(n.posted_by))} · ${esc(ago(n.posted_at))}</span>${canDel?`<button class="linkbtn" type="button" data-del="${esc(id)}">${esc(t("remove"))}</button>`:""}</div></article>`};
   $("board").innerHTML=vis.length?vis.map(slip).join(""):`<p class="empty">${esc(t("noNotices"))}</p>`;
   $("past").innerHTML=past.length?past.map(slip).join(""):`<p class="sub">${esc(t("noNotices"))}</p>`;
   $("cntNb").textContent=live.length?"("+live.length+")":"";
@@ -220,12 +223,17 @@ function render(){
     $("msgList").innerHTML=list.length?list.map(card).join(""):`<p class="empty">${esc(t(isStaff()?"noSent":"noMsgs"))}</p>`;
     $("msgForm").hidden=!isStaff();
     const unread=list.filter(x=>x.sent_by!==uid&&!isStaff()&&ms(x.sent_at)>seen.msg).length;$("cntMsg").textContent=unread?"("+unread+")":""}
+  moreRender();
   const al=myAlerts();$("badge").hidden=!al.length;$("badge").textContent=al.length;
   if(!$("bellSheet").hidden)$("alertList").innerHTML=al.length?al.map(a=>`<li>${esc(a.txt)}</li>`).join(""):`<li class="sub">${esc(t("noAlerts"))}</li>`;
 }
 function fillSelects(){const opt=(el,arr)=>{const v=el.value;el.innerHTML=arr.map(x=>`<option value="${x}">${esc(el.id==="pkSpot"?spotT(x):t(x))}</option>`).join("");if(v)el.value=v};opt($("pkSize"),SIZES);opt($("pkSpot"),SPOTS);opt($("nbCat"),CATS);if(!$("pkSize").value)$("pkSize").value="medium";
-  $("pkCarrier").innerHTML=CARRIERS.map(c=>`<button type="button" data-car="${c}" aria-pressed="${c===carrier}">${esc(cname(c))}</button>`).join("")}
-function route(){const h=location.hash,v=h==="#noticeboard"?"vNb":h==="#messages"&&msgsReady?"vMsg":(h==="#members"&&me&&me.role==="mgmt")?"vMb":"vPk";["vPk","vNb","vMsg","vMb"].forEach(x=>$(x).hidden=x!==v);$("tabMsg").setAttribute("aria-current",v==="vMsg"?"page":"false");if(v==="vMsg"&&me&&!isStaff()&&loaded){seen.msg=Date.now();ls.set("lobby.seen."+uid,seen);setTimeout(render,0)}$("tabPk").setAttribute("aria-current",v==="vPk"?"page":"false");$("tabNb").setAttribute("aria-current",v==="vNb"?"page":"false");$("tabMb").setAttribute("aria-current",v==="vMb"?"page":"false")}
+  $("pkCarrier").innerHTML=CARRIERS.map(c=>`<button type="button" data-car="${c}" aria-pressed="${c===carrier}">${esc(cname(c))}</button>`).join("");fillMore()}
+function route(){const h=location.hash,st=me&&isStaff(),v=h==="#noticeboard"?"vNb":h==="#messages"&&msgsReady?"vMsg":(h==="#members"&&me&&me.role==="mgmt")?"vMb":h==="#repairs"&&more.ready.rp?"vRp":h==="#jobs"&&more.ready.jobs&&st?"vJobs":h==="#info"&&more.ready.info?"vInfo":"vPk";
+  ["vPk","vNb","vMsg","vMb","vRp","vJobs","vInfo"].forEach(x=>$(x).hidden=x!==v);
+  [["tabPk","vPk"],["tabNb","vNb"],["tabMsg","vMsg"],["tabMb","vMb"],["tabRp","vRp"],["tabJobs","vJobs"],["tabInfo","vInfo"]].forEach(([a,b])=>$(a).setAttribute("aria-current",v===b?"page":"false"));
+  if(v==="vMsg"&&me&&!isStaff()&&loaded){seen.msg=Date.now();seen.en=Date.now();ls.set("lobby.seen."+uid,seen);setTimeout(render,0)}
+  if(v==="vRp"&&me&&loaded){seen.rp=Date.now();ls.set("lobby.seen."+uid,seen);setTimeout(render,0)}}
 window.addEventListener("hashchange",route);
 
 const flipLang=()=>{lang=lang==="fr"?"en":"fr";ls.set("lobby.lang",lang);texts();if(loaded){fillSelects();render()}};
@@ -245,11 +253,205 @@ $("copyInvite").onclick=()=>{const txt=t("invite",{l:joinLink(building.join_code
 $("whoBtn").onclick=()=>{$("whoH").textContent=$("whoBtn").textContent;$("whoInfo").textContent=isAnon?t("anonInfo"):t("whoInfo",{e:email});$("keepBox").hidden=!(isAnon&&CFG.google);renderPush();$("whoSheet").hidden=false;$("whoDone").focus()};
 $("whoDone").onclick=()=>{$("whoSheet").hidden=true;$("whoBtn").focus()};
 $("bellBtn").onclick=()=>{$("bellSheet").hidden=false;render();$("bellDone").focus()};
-$("bellDone").onclick=()=>{seen={nb:Date.now(),msg:Date.now(),pk:[...data.packages].filter(([,p])=>!p.picked_up_at&&p.unit===me.unit).map(([id])=>id)};ls.set("lobby.seen."+uid,seen);$("bellSheet").hidden=true;render();$("bellBtn").focus()};
+$("bellDone").onclick=()=>{seen={...seen,nb:Date.now(),msg:Date.now(),rp:Date.now(),en:Date.now(),pk:[...data.packages].filter(([,p])=>!p.picked_up_at&&p.unit===me.unit).map(([id])=>id)};ls.set("lobby.seen."+uid,seen);$("bellSheet").hidden=true;render();$("bellBtn").focus()};
 document.querySelectorAll(".sheet").forEach(s=>s.addEventListener("click",e=>{if(e.target===s)s.hidden=true}));
 document.addEventListener("keydown",e=>{if(e.key==="Escape")document.querySelectorAll(".sheet").forEach(s=>s.hidden=true)});
 setInterval(()=>{if(loaded&&!document.hidden&&!document.activeElement?.closest("form"))render()},60000);
 
 texts();
+
+/* ---------- phase 2: repairs, entry notices, jobs, urgent alerts, building info ---------- */
+// Each part turns on by itself once database update 5 has run; until then its tab stays hidden.
+Object.assign(T.en,{tabRp:"Repairs",tabInfo:"Info",tabJobs:"Jobs",
+  rpMine:"Repairs for unit {u}",rpAll:"Repair requests",rpOpen:"Open",rpDone:"Done",rpNone:"No repair requests here.",rpNew:"Report a repair",rpNote:"Management and the concierge get a notification. You get one each time the status changes.",rpWhat:"What needs fixing?",rpPhoto:"Photo",rpSend:"Send the request",rpSent:"Sent. Management and the concierge are notified.",rpPhotoFail:"That photo didn't upload. Try another photo, or send without one.",rpWhen:"When",rpNoteU:"Note to the unit",rpSave:"Save and notify the unit",rpSaved:"Saved. The unit is notified.",rpBy:"Reported by {w}",rpRemoved:"Repair request removed.",rpDelQ:"Remove this repair request? Only do this if it was sent by mistake.",
+  st_new:"New",st_received:"Received",st_scheduled:"Scheduled",st_fixed:"Fixed",st_cancelled:"Closed",statusL:"Status",
+  alertRpNew:"New repair request from unit {u}: {x}",alertRp:"Repair update: {x} is {s}",
+  enH:"Entry notices",enNewH:"Entry notice for one unit",enNote:"Tell a unit when someone needs to come in. They can answer OK or ask for another time.",enDate:"Day",enFrom:"From",enTo:"To",enReason:"Why",enSend:"Send the entry notice",enSent:"Sent to unit {u}.",enOk:"OK",enOther:"Ask for another time",enOtherPh:"Which times work for you?",enAnsSend:"Send",enAnsOk:"You said OK.",enAnsOther:"You asked for another time: {x}",enStOk:"Unit {u} said OK",enStOther:"Unit {u} asks for another time: {x}",enStWait:"No answer yet",enErrTime:"Pick a day and a start time.",enErrEnd:"The end time is before the start time.",enErrReason:"Say why someone is coming in.",alertEn:"Entry notice: {x}",alertEnAns:"Unit {u} answered an entry notice",enRemoved:"Entry notice removed.",
+  jobsH:"Maintenance jobs",jobsDone:"Finished one-time jobs",jobNew:"Add a job",jobWhat:"Job",jobDue:"Next due",jobRep:"Repeats",jobFor:"Remind",jobAdd:"Add the job",jobAdded:"Job added.",jobRemNote:"Reminders go out around 8 AM on the day a job is due, and every morning until it's marked done.",jobNoneDue:"No jobs yet. Add smoke detector checks, filter changes or snow removal.",jobDoneBtn:"Done",jobMarked:"Marked done.",jobLate:"Late",jobToday:"Today",jobSoon:"Next",jobDueOn:"Due {d}",jobLast:"last done {t}",jobErr:"Add a job and its next date.",jobRemoved:"Job removed.",jobDelQ:"Remove this job?",
+  rep_:"Doesn't repeat",rep_1week:"Every week",rep_1month:"Every month",rep_3month:"Every 3 months",rep_6month:"Every 6 months",rep_1year:"Every year",
+  for_both:"Concierge and management",for_staff:"Concierge",for_mgmt:"Management",alertJobs:"{n} maintenance job(s) due",
+  urgentBtn:"Urgent",urgH:"Send an urgent alert",urgNote:"It goes to every phone in the building right away. If the fire alarm is ringing, everyone follows the building's fire procedure. This app never replaces the alarm.",urgOwn:"Or write your own",urgSend:"Send to everyone",urgSent:"Urgent alert sent to everyone.",urgQ:"Send this to everyone now?",cancel:"Cancel",urgent:"Urgent",dismiss:"Hide",
+  tabInfoH:"Building info",infoEdit:"Edit this page",infoNote:"Lines that start with # become headings. Phone numbers become buttons you can tap to call.",infoEn:"English",infoFr:"French",saveBtn:"Save",infoSaved:"Saved.",infoUpd:"Updated {t}",infoEmpty:"Management hasn't added anything yet.",call:"Call"});
+Object.assign(T.fr,{tabRp:"Réparations",tabInfo:"Infos",tabJobs:"Entretien",
+  rpMine:"Réparations pour le logement {u}",rpAll:"Demandes de réparation",rpOpen:"En cours",rpDone:"Terminées",rpNone:"Aucune demande de réparation ici.",rpNew:"Demander une réparation",rpNote:"La gestion et le concierge reçoivent une notification. Vous en recevez une à chaque changement.",rpWhat:"Qu'est-ce qui doit être réparé?",rpPhoto:"Photo",rpSend:"Envoyer la demande",rpSent:"Envoyé. La gestion et le concierge sont avisés.",rpPhotoFail:"La photo n'a pas été envoyée. Essayez une autre photo, ou envoyez sans photo.",rpWhen:"Quand",rpNoteU:"Note pour le logement",rpSave:"Enregistrer et aviser le logement",rpSaved:"Enregistré. Le logement est avisé.",rpBy:"Demandé par {w}",rpRemoved:"Demande retirée.",rpDelQ:"Retirer cette demande? Faites-le seulement si elle a été envoyée par erreur.",
+  st_new:"Nouvelle",st_received:"Reçue",st_scheduled:"Prévue",st_fixed:"Réparée",st_cancelled:"Fermée",statusL:"Statut",
+  alertRpNew:"Nouvelle demande de réparation du logement {u} : {x}",alertRp:"Réparation : {x} est {s}",
+  enH:"Avis d'entrée",enNewH:"Avis d'entrée pour un logement",enNote:"Avisez un logement quand quelqu'un doit entrer. On peut répondre OK ou demander un autre moment.",enDate:"Jour",enFrom:"De",enTo:"À",enReason:"Pourquoi",enSend:"Envoyer l'avis d'entrée",enSent:"Envoyé au logement {u}.",enOk:"OK",enOther:"Demander un autre moment",enOtherPh:"Quels moments vous conviennent?",enAnsSend:"Envoyer",enAnsOk:"Vous avez dit OK.",enAnsOther:"Vous avez demandé un autre moment : {x}",enStOk:"Le logement {u} a dit OK",enStOther:"Le logement {u} demande un autre moment : {x}",enStWait:"Pas encore de réponse",enErrTime:"Choisissez un jour et une heure de début.",enErrEnd:"L'heure de fin est avant l'heure de début.",enErrReason:"Dites pourquoi quelqu'un doit entrer.",alertEn:"Avis d'entrée : {x}",alertEnAns:"Le logement {u} a répondu à un avis d'entrée",enRemoved:"Avis d'entrée retiré.",
+  jobsH:"Tâches d'entretien",jobsDone:"Tâches uniques terminées",jobNew:"Ajouter une tâche",jobWhat:"Tâche",jobDue:"Prochaine date",jobRep:"Répétition",jobFor:"Rappel à",jobAdd:"Ajouter la tâche",jobAdded:"Tâche ajoutée.",jobRemNote:"Les rappels partent vers 8 h le jour où une tâche est due, puis chaque matin jusqu'à ce qu'elle soit faite.",jobNoneDue:"Aucune tâche. Ajoutez la vérification des détecteurs de fumée, le changement des filtres ou le déneigement.",jobDoneBtn:"Fait",jobMarked:"Marqué comme fait.",jobLate:"En retard",jobToday:"Aujourd'hui",jobSoon:"À venir",jobDueOn:"Due le {d}",jobLast:"faite {t}",jobErr:"Ajoutez une tâche et sa prochaine date.",jobRemoved:"Tâche retirée.",jobDelQ:"Retirer cette tâche?",
+  rep_:"Une seule fois",rep_1week:"Chaque semaine",rep_1month:"Chaque mois",rep_3month:"Tous les 3 mois",rep_6month:"Tous les 6 mois",rep_1year:"Chaque année",
+  for_both:"Concierge et gestion",for_staff:"Concierge",for_mgmt:"Gestion",alertJobs:"{n} tâche(s) d'entretien à faire",
+  urgentBtn:"Urgence",urgH:"Envoyer une alerte urgente",urgNote:"Elle arrive tout de suite sur tous les téléphones de l'immeuble. Si l'alarme incendie sonne, tout le monde suit la procédure incendie de l'immeuble. Cette application ne remplace jamais l'alarme.",urgOwn:"Ou écrivez la vôtre",urgSend:"Envoyer à tout le monde",urgSent:"Alerte urgente envoyée à tout le monde.",urgQ:"Envoyer ceci à tout le monde maintenant?",cancel:"Annuler",urgent:"Urgent",dismiss:"Masquer",
+  tabInfoH:"Infos sur l'immeuble",infoEdit:"Modifier cette page",infoNote:"Les lignes qui commencent par # deviennent des titres. Les numéros de téléphone deviennent des boutons pour appeler.",infoEn:"Anglais",infoFr:"Français",saveBtn:"Enregistrer",infoSaved:"Enregistré.",infoUpd:"Mis à jour {t}",infoEmpty:"La gestion n'a encore rien ajouté.",call:"Appeler"});
+
+// Ready-made urgent alerts, in both languages, so the concierge can send one in two taps.
+const URG=[
+  {k:"clear",title:"Fire alarm: all clear · Alarme incendie : fin de l'alerte",body:"It was a false alarm. You can go back inside.\nC'était une fausse alarme. Vous pouvez rentrer.",en:"Fire alarm: all clear (false alarm)",fr:"Alarme incendie : fin de l'alerte (fausse alarme)"},
+  {k:"test",title:"Fire alarm test · Test de l'alarme incendie",body:"This is a planned test of the fire alarm.\nCeci est un test prévu de l'alarme incendie.",en:"Fire alarm: planned test",fr:"Alarme incendie : test prévu"},
+  {k:"check",title:"Fire alarm: firefighters checking · Pompiers sur place",body:"Follow the building's fire procedure. Wait for the all clear before going back in.\nSuivez la procédure incendie de l'immeuble. Attendez la fin de l'alerte avant de rentrer.",en:"Fire alarm: firefighters are checking",fr:"Alarme incendie : les pompiers vérifient"},
+  {k:"water",title:"Water shut off · Eau coupée",body:"The water is off for repairs. We'll send an update when it's back.\nL'eau est coupée pour des réparations. Nous vous aviserons quand elle sera rétablie.",en:"Water shut off",fr:"Eau coupée"},
+  {k:"power",title:"Power cut · Panne de courant",body:"There's a power cut in the building. We'll send an update when it's back.\nIl y a une panne de courant dans l'immeuble. Nous vous aviserons quand il sera rétabli.",en:"Power cut",fr:"Panne de courant"},
+  {k:"normal",title:"Back to normal · Retour à la normale",body:"Everything is working again. Thank you for your patience.\nTout fonctionne de nouveau. Merci de votre patience."}
+];
+const REPS=["","1week","1month","3month","6month","1year"],FORS=["both","staff","mgmt"],RP_OPEN=["new","received","scheduled"];
+const more={repairs:new Map(),entries:new Map(),jobs:new Map(),info:null,ready:{rp:false,en:false,jobs:false,info:false,urg:false},photos:new Map(),rpTab:"open",urgSeen:new Set(),urgHideAt:ls.get("sl.urgHideAt",0)};
+function moreClear(){more.repairs.clear();more.entries.clear();more.jobs.clear();more.info=null;more.ready={rp:false,en:false,jobs:false,info:false,urg:false};more.urgSeen.clear()}
+async function moreLoad(bid){
+  const since=new Date(Date.now()-60*864e5).toISOString(),staff=isStaff();
+  const [rp,en,jb,inf,urg]=await Promise.all([
+    sb.from("repairs").select("*").eq("building_id",bid).or("status.in.(new,received,scheduled),updated_at.gt."+since).order("created_at",{ascending:false}).limit(300),
+    sb.from("entry_notices").select("*").eq("building_id",bid).order("starts_at",{ascending:false}).limit(200),
+    staff?sb.from("jobs").select("*").eq("building_id",bid).order("next_due",{ascending:true}).limit(300):Promise.resolve({data:[],error:{message:"not staff"}}),
+    sb.from("building_info").select("*").eq("building_id",bid).limit(1),
+    sb.from("notices").select("id,urgent").eq("building_id",bid).limit(1)]);
+  more.ready={rp:!rp.error,en:!en.error,jobs:!jb.error,info:!inf.error,urg:!urg.error};
+  more.repairs=new Map((rp.data||[]).map(x=>[x.id,x]));more.entries=new Map((en.data||[]).map(x=>[x.id,x]));more.jobs=new Map((jb.data||[]).map(x=>[x.id,x]));
+  more.info=inf.data&&inf.data[0]||null;
+  for(const n of data.notices.values())if(n.urgent)more.urgSeen.add(n.id);
+  if(seen.rp==null||seen.en==null){if(seen.rp==null)seen.rp=Date.now();if(seen.en==null)seen.en=Date.now();ls.set("lobby.seen."+uid,seen)}
+  if(more.info&&me.role==="mgmt"){$("infoEn").value=more.info.body_en;$("infoFr").value=more.info.body_fr}
+}
+function moreRealtime(ch,bid){
+  const f="building_id=eq."+bid;
+  const up=(map,col,ts)=>pl=>{if(pl.eventType==="DELETE")map.delete(pl.old.id);else{map.set(pl.new.id,pl.new)}render()};
+  if(more.ready.rp)ch.on("postgres_changes",{event:"*",schema:"public",table:"repairs",filter:f},up(more.repairs));
+  if(more.ready.en)ch.on("postgres_changes",{event:"*",schema:"public",table:"entry_notices",filter:f},up(more.entries));
+  if(more.ready.jobs)ch.on("postgres_changes",{event:"*",schema:"public",table:"jobs",filter:f},up(more.jobs));
+  if(more.ready.info)ch.on("postgres_changes",{event:"*",schema:"public",table:"building_info",filter:f},pl=>{if(pl.eventType!=="DELETE"){more.info=pl.new;if(me.role==="mgmt"&&document.activeElement!==$("infoEn")&&document.activeElement!==$("infoFr")){$("infoEn").value=pl.new.body_en;$("infoFr").value=pl.new.body_fr}}render()});
+}
+const repLabel=j=>{if(!j.repeat_every)return t("rep_");const k="rep_"+j.repeat_every+j.repeat_unit;return T[lang][k]||T.en[k]||(j.repeat_every+" × "+j.repeat_unit)};
+const todayD=()=>new Date().toLocaleDateString("en-CA",{timeZone:"America/Toronto"});
+const busyIn=id=>{const a=document.activeElement;return a&&a!==document.body&&$(id).contains(a)};
+const tfmt=x=>new Date(x).toLocaleString(loc(),{weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});
+const tonly=x=>new Date(x).toLocaleTimeString(loc(),{hour:"numeric",minute:"2-digit"});
+const enWhen=e=>tfmt(e.starts_at)+(e.ends_at?" – "+tonly(e.ends_at):"");
+function moreAlerts(out){
+  if(more.ready.rp)for(const r of more.repairs.values()){const at=ms(r.updated_at);if(at<=seen.rp||r.updated_by===uid)continue;
+    if(isStaff()&&r.status==="new")out.push({at,txt:t("alertRpNew",{u:r.unit,x:r.title})});
+    else if(!isStaff()&&r.unit===me.unit&&r.status!=="new")out.push({at,txt:t("alertRp",{x:r.title,s:t("st_"+r.status).toLowerCase()})})}
+  if(more.ready.en)for(const e of more.entries.values()){
+    if(!isStaff()&&e.unit===me.unit&&ms(e.sent_at)>seen.en)out.push({at:ms(e.sent_at),txt:t("alertEn",{x:enWhen(e)})});
+    if(isStaff()&&e.answered_at&&ms(e.answered_at)>seen.en&&e.answered_by!==uid)out.push({at:ms(e.answered_at),txt:t("alertEnAns",{u:e.unit})})}
+  if(more.ready.jobs&&isStaff()){const td=todayD(),n=[...more.jobs.values()].filter(j=>!j.done&&j.next_due<=td&&(j.for_role==="both"||j.for_role===me.role)).length;if(n)out.push({at:Date.now(),txt:t("alertJobs",{n})})}
+}
+function infoHtml(txt){
+  const tel=/(\+?1[\s.-]?)?\(?\b\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}\b|\b9-?1-?1\b|\b8-?1-?1\b/g;
+  return String(txt||"").split("\n").map(line=>{
+    if(/^#\s+/.test(line))return`<h3>${esc(line.replace(/^#\s+/,""))}</h3>`;
+    if(!line.trim())return"";
+    let h="",i=0,m;tel.lastIndex=0;
+    while((m=tel.exec(line))){h+=esc(line.slice(i,m.index))+`<a class="tel" href="tel:${m[0].replace(/[^\d+]/g,"")}">${esc(m[0])}</a>`;i=m.index+m[0].length}
+    return`<p>${h+esc(line.slice(i))}</p>`}).join("")}
+function photoUrl(path,img){
+  const c=more.photos.get(path);if(c&&c.until>Date.now()){img.src=c.url;return}
+  sb.storage.from("repair-photos").createSignedUrl(path,3600).then(r=>{if(r&&r.data&&r.data.signedUrl){more.photos.set(path,{url:r.data.signedUrl,until:Date.now()+3e6});img.src=r.data.signedUrl}}).catch(()=>{})}
+function moreRender(){
+  const staff=isStaff(),td=todayD();
+  $("tabRp").hidden=!more.ready.rp;$("tabInfo").hidden=!more.ready.info;$("tabJobs").hidden=!(more.ready.jobs&&staff);
+  $("urgentBtn").hidden=!(more.ready.urg&&staff);
+  // urgent banner: the newest urgent notice from the last 12 hours
+  const urg=[...data.notices.values()].filter(n=>n.urgent&&Date.now()-ms(n.posted_at)<12*3600e3&&ms(n.posted_at)>more.urgHideAt).sort((a,b)=>ms(b.posted_at)-ms(a.posted_at))[0];
+  $("urgentBar").hidden=!urg;
+  if(urg){$("urgTxt").innerHTML=`<strong>${esc(urg.title)}</strong>${urg.body?`<span>${esc(urg.body)}</span>`:""}<small>${esc(who(urg.posted_by))} · ${esc(ago(urg.posted_at))}</small>`;$("urgHideBtn").dataset.at=ms(urg.posted_at)}
+  for(const n of data.notices.values())if(n.urgent&&!more.urgSeen.has(n.id)){more.urgSeen.add(n.id);if(n.posted_by!==uid)toast(n.title)}
+  // repairs
+  if(more.ready.rp){
+    const all=[...more.repairs.values()].filter(r=>staff||r.unit===me.unit).sort((a,b)=>ms(b.created_at)-ms(a.created_at));
+    const open=all.filter(r=>RP_OPEN.includes(r.status)),list=more.rpTab==="open"?open:all.filter(r=>!RP_OPEN.includes(r.status));
+    $("rpH").textContent=staff?t("rpAll"):t("rpMine",{u:me.unit});
+    $("rpSeg").innerHTML=["open","done"].map(k=>`<button type="button" data-rptab="${k}" aria-pressed="${k===more.rpTab}">${esc(t(k==="open"?"rpOpen":"rpDone"))}</button>`).join("");
+    $("cntRp").textContent=open.length?"("+open.length+")":"";
+    $("rpUnitWrap").hidden=!staff;
+    if(!busyIn("rpList")){
+      $("rpList").innerHTML=list.length?list.map(r=>{
+        const ctl=staff?`<div class="rpctl"><label>${esc(t("statusL"))}<select data-rpf="status">${["new","received","scheduled","fixed","cancelled"].map(s=>`<option value="${s}"${s===r.status?" selected":""}>${esc(t("st_"+s))}</option>`).join("")}</select></label><label>${esc(t("rpWhen"))}<input data-rpf="when" maxlength="120" value="${esc(r.scheduled_for||"")}"></label><label>${esc(t("rpNoteU"))}<input data-rpf="note" maxlength="1000" value="${esc(r.staff_note||"")}"></label><button class="btn" type="button" data-rpsave="${esc(r.id)}">${esc(t("rpSave"))}</button></div>`:"";
+        return`<article class="slip rp st-${esc(r.status)}">${staff?`<span class="tag">${esc(t("unitN",{u:r.unit}))}</span>`:""}<span class="tag stat">${esc(t("st_"+r.status))}</span><h3>${esc(r.title)}</h3>${r.details?`<p>${esc(r.details)}</p>`:""}${r.photo_path?`<img class="rpimg" data-photo="${esc(r.photo_path)}" alt="${esc(t("rpPhoto"))}">`:""}${r.scheduled_for?`<p class="dates">${esc(t("rpWhen"))}: ${esc(r.scheduled_for)}</p>`:""}${r.staff_note&&!staff?`<p>${esc(r.staff_note)}</p>`:""}<div class="foot"><span class="sub">${esc(t("rpBy",{w:who(r.reported_by)}))} · ${esc(ago(r.created_at))}</span>${me.role==="mgmt"?`<button class="linkbtn" type="button" data-rpdel="${esc(r.id)}">${esc(t("remove"))}</button>`:""}</div>${ctl}</article>`}).join(""):`<p class="empty">${esc(t("rpNone"))}</p>`;
+      $("rpList").querySelectorAll("img[data-photo]").forEach(img=>photoUrl(img.dataset.photo,img))}
+  }
+  // entry notices, inside Messages
+  $("enBox").hidden=!more.ready.en;$("enForm").hidden=!(more.ready.en&&staff);
+  if(more.ready.en&&!busyIn("enList")){
+    const list=[...more.entries.values()].filter(e=>staff||e.unit===me.unit).sort((a,b)=>ms(b.starts_at)-ms(a.starts_at)).slice(0,30);
+    $("enList").innerHTML=list.length?list.map(e=>{
+      let ans;
+      if(staff)ans=`<p class="dates">${esc(e.answer==="ok"?t("enStOk",{u:e.unit}):e.answer==="other_time"?t("enStOther",{u:e.unit,x:e.answer_note||""}):t("enStWait"))}</p>`;
+      else if(e.answer)ans=`<p class="dates">${esc(e.answer==="ok"?t("enAnsOk"):t("enAnsOther",{x:e.answer_note||""}))}</p>`;
+      else ans=`<div class="row enans"><button class="btn" type="button" data-enok="${esc(e.id)}">${esc(t("enOk"))}</button><button class="btn ghost" type="button" data-enother="${esc(e.id)}">${esc(t("enOther"))}</button></div><div class="enmore" data-enbox="${esc(e.id)}" hidden><input maxlength="500" aria-label="${esc(t("enOtherPh"))}" placeholder="${esc(t("enOtherPh"))}"><button class="btn" type="button" data-ensend="${esc(e.id)}">${esc(t("enAnsSend"))}</button></div>`;
+      return`<article class="slip entry">${staff?`<span class="tag">${esc(t("toUnit",{u:e.unit}))}</span>`:""}<span class="tag">${esc(t("enH"))}</span><h3>${esc(enWhen(e))}</h3><p>${esc(e.reason)}</p>${ans}<div class="foot"><span class="sub">${esc(who(e.sent_by))} · ${esc(ago(e.sent_at))}</span>${me.role==="mgmt"||(me.role==="staff"&&e.sent_by===uid)?`<button class="linkbtn" type="button" data-endel="${esc(e.id)}">${esc(t("remove"))}</button>`:""}</div></article>`}).join(""):`<p class="empty">${esc(t("noMsgs"))}</p>`;
+    if(!staff){const n=list.filter(e=>!e.answer&&ms(e.starts_at)>Date.now()-864e5).length;if(n){const c=+(($("cntMsg").textContent.match(/\d+/)||[0])[0]);$("cntMsg").textContent="("+(c+n)+")"}}
+  }
+  // jobs
+  if(more.ready.jobs&&staff&&!busyIn("jobList")){
+    const js=[...more.jobs.values()],open=js.filter(j=>!j.done).sort((a,b)=>a.next_due.localeCompare(b.next_due)),fin=js.filter(j=>j.done).sort((a,b)=>ms(b.last_done_at)-ms(a.last_done_at));
+    const row=j=>{const st=j.next_due<td?"late":j.next_due===td?"today":"soon";const rep=repLabel(j);
+      return`<li><span class="unit job ${st}">${esc(t(st==="late"?"jobLate":st==="today"?"jobToday":"jobSoon"))}</span><div><strong>${esc(j.title)}</strong><div class="sub">${esc(t("jobDueOn",{d:dfmt(j.next_due)}))} · ${esc(rep)} · ${esc(t("for_"+j.for_role))}${j.last_done_at?" · "+esc(t("jobLast",{t:ago(j.last_done_at)})):""}</div>${j.details?`<div class="sub">${esc(j.details)}</div>`:""}</div><div class="row">${j.done?"":`<button class="btn" type="button" data-jobdone="${esc(j.id)}">${esc(t("jobDoneBtn"))}</button>`}${me.role==="mgmt"?`<button class="linkbtn" type="button" data-jobdel="${esc(j.id)}">${esc(t("remove"))}</button>`:""}</div></li>`};
+    $("jobList").innerHTML=open.length?open.map(row).join(""):`<li class="sub" style="display:block">${esc(t("jobNoneDue"))}</li>`;
+    $("jobDoneList").innerHTML=fin.map(row).join("");
+    const due=open.filter(j=>j.next_due<=td).length;$("cntJobs").textContent=due?"("+due+")":""}
+  // building info
+  if(more.ready.info){
+    const body=more.info?(lang==="fr"?more.info.body_fr||more.info.body_en:more.info.body_en||more.info.body_fr):"";
+    $("infoBody").innerHTML=body.trim()?infoHtml(body):`<p class="sub">${esc(t("infoEmpty"))}</p>`;
+    $("infoUpd").textContent=more.info&&more.info.updated_at?t("infoUpd",{t:ago(more.info.updated_at)}):"";
+    $("infoForm").hidden=me.role!=="mgmt"}
+}
+function fillMore(){
+  $("jobRep").innerHTML=REPS.map(r=>`<option value="${r}">${esc(t("rep_"+r))}</option>`).join("");if(!$("jobRep").dataset.set){$("jobRep").value="1month";$("jobRep").dataset.set="1"}
+  const fv=$("jobFor").value;$("jobFor").innerHTML=FORS.map(r=>`<option value="${r}">${esc(t("for_"+r))}</option>`).join("");if(fv)$("jobFor").value=fv;
+  $("urgPresets").innerHTML=URG.map((p,i)=>`<button class="btn ${p.k==="check"?"urg":"ghost"} preset" type="button" data-urg="${i}">${esc(p[lang]||p.title)}</button>`).join("")}
+
+/* writes */
+async function shrinkPhoto(file){
+  try{const bmp=await createImageBitmap(file);const s=Math.min(1,1600/Math.max(bmp.width,bmp.height));const c=document.createElement("canvas");c.width=Math.round(bmp.width*s);c.height=Math.round(bmp.height*s);c.getContext("2d").drawImage(bmp,0,0,c.width,c.height);
+    const b=await new Promise(r=>c.toBlob(r,"image/jpeg",0.82));return b||file}catch(e){return file}}
+$("rpForm").addEventListener("submit",async e=>{e.preventDefault();const m=$("rpMsg"),ti=$("rpTitle").value.trim(),u=isStaff()?normUnit($("rpUnit").value):me.unit;m.className="msg err";
+  if(isStaff()&&!u){m.textContent=t("errUnit");$("rpUnit").focus();return}if(!ti){m.textContent=t("errTitle");$("rpTitle").focus();return}
+  const btn=e.submitter||$("rpForm").querySelector("button[type=submit]");btn.disabled=true;m.className="msg";m.textContent=t("loading");
+  try{let photo=null;const f=$("rpPhoto").files&&$("rpPhoto").files[0];
+    if(f){const blob=await shrinkPhoto(f),type=blob.type&&/^image\/(jpeg|png|webp)$/.test(blob.type)?blob.type:"image/jpeg";
+      const path=me.building_id+"/"+u+"/"+(crypto.randomUUID?crypto.randomUUID():Date.now()+"-"+Math.random().toString(36).slice(2))+(type==="image/png"?".png":type==="image/webp"?".webp":".jpg");
+      const up=await sb.storage.from("repair-photos").upload(path,blob,{contentType:type,upsert:false});
+      if(up.error){console.error(up.error);m.className="msg err";m.textContent=t("rpPhotoFail")+det(up.error);return}photo=path}
+    const r=await sb.from("repairs").insert({building_id:me.building_id,unit:u,title:ti,details:$("rpDetails").value.trim()||null,photo_path:photo,reported_by:uid,updated_by:uid}).select().single();
+    if(!ok(r)){m.textContent="";return}more.repairs.set(r.data.id,{status:"new",...r.data});notify("repair",r.data.id);more.rpTab="open";render();m.className="msg";m.textContent=t("rpSent");["rpUnit","rpTitle","rpDetails","rpPhoto"].forEach(i=>$(i).value="")}
+  finally{btn.disabled=false}});
+$("enForm").addEventListener("submit",async e=>{e.preventDefault();const m=$("enMsg"),u=normUnit($("enUnit").value),d=$("enDate").value,a=$("enFrom").value,b=$("enTo").value,why=$("enReason").value.trim();m.className="msg err";
+  if(!u){m.textContent=t("errUnit");$("enUnit").focus();return}if(!d||!a){m.textContent=t("enErrTime");return}if(b&&b<a){m.textContent=t("enErrEnd");return}if(!why){m.textContent=t("enErrReason");$("enReason").focus();return}
+  const st=new Date(d+"T"+a),en=b?new Date(d+"T"+b):null;
+  const r=await sb.from("entry_notices").insert({building_id:me.building_id,unit:u,starts_at:st.toISOString(),ends_at:en?en.toISOString():null,reason:why,sent_by:uid}).select().single();
+  if(ok(r)){more.entries.set(r.data.id,r.data);notify("entry",r.data.id);render();m.className="msg";m.textContent=t("enSent",{u});["enUnit","enDate","enFrom","enTo","enReason"].forEach(i=>$(i).value="")}});
+async function answerEntry(id,ans,note){const r=await sb.rpc("answer_entry",{notice:id,ans,note:note||null});if(!ok(r))return;
+  const x=more.entries.get(id);if(x)more.entries.set(id,{...x,answer:ans,answer_note:note||null,answered_by:uid,answered_at:new Date().toISOString()});notify("entry",id);render()}
+$("jobForm").addEventListener("submit",async e=>{e.preventDefault();const m=$("jobMsg"),ti=$("jobTitle").value.trim(),due=$("jobDue").value,rep=$("jobRep").value;m.className="msg err";
+  if(!ti||!due){m.textContent=t("jobErr");return}
+  const mm=/^(\d+)(day|week|month|year)$/.exec(rep);
+  const r=await sb.from("jobs").insert({building_id:me.building_id,title:ti,details:$("jobDetails").value.trim()||null,next_due:due,repeat_every:mm?+mm[1]:null,repeat_unit:mm?mm[2]:null,for_role:$("jobFor").value||"both",created_by:uid}).select().single();
+  if(ok(r)){more.jobs.set(r.data.id,r.data);render();m.className="msg";m.textContent=t("jobAdded");["jobTitle","jobDetails","jobDue"].forEach(i=>$(i).value="")}});
+$("infoForm").addEventListener("submit",async e=>{e.preventDefault();const m=$("infoMsg");
+  const row={building_id:me.building_id,body_en:$("infoEn").value.slice(0,8000),body_fr:$("infoFr").value.slice(0,8000),updated_by:uid,updated_at:new Date().toISOString()};
+  const r=await sb.from("building_info").upsert(row).select().single();if(ok(r)){more.info=r.data;render();m.className="msg";m.textContent=t("infoSaved")}});
+async function sendUrgent(title,body){
+  const r=await sb.from("notices").insert({building_id:me.building_id,title:title.slice(0,80),body:body?body.slice(0,800):null,category:"general",pinned:false,urgent:true,ends_on:todayD(),posted_by:uid}).select().single();
+  if(!ok(r))return false;data.notices.set(r.data.id,r.data);more.urgSeen.add(r.data.id);notify("notice",r.data.id);$("urgSheet").hidden=true;render();toast(t("urgSent"));return true}
+$("urgentBtn").onclick=()=>{fillMore();$("urgMsg").textContent="";$("urgSheet").hidden=false;$("urgClose").focus()};
+$("urgClose").onclick=()=>{$("urgSheet").hidden=true;$("urgentBtn").focus()};
+$("urgForm").addEventListener("submit",async e=>{e.preventDefault();const ti=$("urgTitle").value.trim(),m=$("urgMsg");m.className="msg err";
+  if(!ti){m.textContent=t("errTitle");$("urgTitle").focus();return}if(!confirm(t("urgQ")+"\n\n"+ti))return;
+  if(await sendUrgent(ti,$("urgBody").value.trim())){$("urgTitle").value="";$("urgBody").value=""}});
+$("urgHideBtn").onclick=()=>{const at=+$("urgHideBtn").dataset.at;if(at){more.urgHideAt=at;ls.set("sl.urgHideAt",at)}render()};
+document.addEventListener("click",async e=>{const el=e.target.closest("[data-urg],[data-rptab],[data-rpsave],[data-rpdel],[data-enok],[data-enother],[data-ensend],[data-endel],[data-jobdone],[data-jobdel]");if(!el)return;const d=el.dataset;
+  if(d.urg!=null){const p=URG[+d.urg];if(p&&confirm(t("urgQ")+"\n\n"+p.title))await sendUrgent(p.title,p.body);return}
+  if(d.rptab){more.rpTab=d.rptab;render();return}
+  if(d.rpsave){const box=el.closest(".rpctl"),g=k=>box.querySelector(`[data-rpf="${k}"]`).value;el.disabled=true;
+    const r=await sb.from("repairs").update({status:g("status"),scheduled_for:g("when").trim()||null,staff_note:g("note").trim()||null,updated_by:uid}).eq("id",d.rpsave).select().single();el.disabled=false;
+    if(ok(r)){more.repairs.set(d.rpsave,r.data);notify("repair",d.rpsave);document.activeElement.blur();render();toast(t("rpSaved"))}return}
+  if(d.rpdel){if(!confirm(t("rpDelQ")))return;const r=await sb.from("repairs").delete().eq("id",d.rpdel);if(ok(r)){more.repairs.delete(d.rpdel);render();toast(t("rpRemoved"))}return}
+  if(d.enok){await answerEntry(d.enok,"ok");return}
+  if(d.enother){const b=document.querySelector(`[data-enbox="${d.enother}"]`);if(b){b.hidden=false;b.querySelector("input").focus()}return}
+  if(d.ensend){const b=document.querySelector(`[data-enbox="${d.ensend}"]`),v=b?b.querySelector("input").value.trim():"";if(!v){b&&b.querySelector("input").focus();return}document.activeElement.blur();await answerEntry(d.ensend,"other_time",v);return}
+  if(d.endel){const r=await sb.from("entry_notices").delete().eq("id",d.endel);if(ok(r)){more.entries.delete(d.endel);render();toast(t("enRemoved"))}return}
+  if(d.jobdone){el.disabled=true;const r=await sb.rpc("job_done",{job:d.jobdone});el.disabled=false;if(ok(r)){const x=await sb.from("jobs").select("*").eq("id",d.jobdone).single();if(!x.error&&x.data)more.jobs.set(d.jobdone,x.data);render();toast(t("jobMarked"))}return}
+  if(d.jobdel){if(!confirm(t("jobDelQ")))return;const r=await sb.from("jobs").delete().eq("id",d.jobdel);if(ok(r)){more.jobs.delete(d.jobdel);render();toast(t("jobRemoved"))}return}
+});
+
 sb.auth.onAuthStateChange((ev,session)=>{setTimeout(()=>afterAuth(session),0)});
 }

@@ -2,9 +2,12 @@
 // The app calls it right after someone logs a package, posts a notice or sends a unit message.
 // It checks who is calling, reads the new row, and notifies:
 //   package  -> the people in that unit
-//   notice   -> everyone, when management or the concierge posted it;
-//               management and the concierge, when a tenant posted it
 //   message  -> the people in that unit
+//   notice   -> everyone, when management or the concierge posted it (urgent ones too);
+//               management and the concierge, when a tenant posted it
+//   repair   -> management and the concierge for a new request; the unit when its status changes
+//   entry    -> the unit for a new entry notice; management and the concierge for the unit's answer
+//   due      -> once a day, called by the database: jobs that are due, to management and the concierge
 // Needs two secrets: VAPID_PUBLIC_KEY and VAPID_PRIVATE_JWK (made on the setup page).
 // Uses only built-in web features, no libraries.
 
@@ -76,51 +79,28 @@ function rest(path: string, init: RequestInit = {}) {
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 const q = encodeURIComponent;
 
-export async function handler(req: Request) {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
-  // The app asks for the public half of the notification keys with a GET.
-  if (req.method === "GET") return json({ vapid: env("VAPID_PUBLIC_KEY") || null });
-  if (req.method !== "POST") return json({ error: "POST only" }, 405);
-  const auth = req.headers.get("Authorization") ?? "";
-  const who = await fetch(`${URL_}/auth/v1/user`, { headers: { apikey: PUBLISHABLE, Authorization: auth } });
-  if (!who.ok) return json({ error: "sign in first" }, 401);
-  const uid = (await who.json()).id as string;
-  let body: { kind?: string; id?: string };
-  try { body = await req.json(); } catch { return json({ error: "bad request" }, 400); }
-  const table = ({ package: "packages", notice: "notices", message: "unit_messages" } as Record<string, string>)[body.kind ?? ""];
-  if (!table || !/^[0-9a-f-]{36}$/.test(body.id ?? "")) return json({ error: "bad request" }, 400);
-  const rows = await (await rest(`${table}?id=eq.${q(body.id!)}&select=*`)).json();
-  const row = rows?.[0];
-  if (!row) return json({ error: "not found" }, 404);
-  const author = row.logged_by ?? row.posted_by ?? row.sent_by;
-  const at = Date.parse(row.logged_at ?? row.posted_at ?? row.sent_at);
-  if (author !== uid) return json({ error: "not yours" }, 403);
-  if (!(Date.now() - at < 10 * 60 * 1000)) return json({ error: "too old" }, 400);
+type Msg = { title: string; body: string; url: string };
+const recent = (t?: string | null) => !!t && Date.now() - Date.parse(t) < 10 * 60 * 1000;
+const STAFF = "role=in.(staff,mgmt)";
+const when = (a: string, b?: string | null) => {
+  const o: Intl.DateTimeFormatOptions = { timeZone: "America/Toronto", weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" };
+  const s = new Date(a).toLocaleString("en-CA", o);
+  return b ? `${s} – ${new Date(b).toLocaleTimeString("en-CA", { timeZone: "America/Toronto", hour: "numeric", minute: "2-digit" })}` : s;
+};
+const REPAIR: Record<string, string> = {
+  received: "Repair request received · Demande de réparation reçue",
+  scheduled: "Repair scheduled · Réparation prévue",
+  fixed: "Repair done · Réparation terminée",
+  cancelled: "Repair request closed · Demande de réparation fermée",
+};
 
-  const b = q(row.building_id);
-  let filter: string, title: string, text: string, url: string;
-  if (body.kind === "notice") {
-    // A notice from management or the concierge goes to everyone; a tenant's notice only to them.
-    const mine = await (await rest(`members?building_id=eq.${b}&user_id=eq.${q(uid)}&approved=is.true&select=role`)).json();
-    const fromStaff = (mine as { role: string }[]).some((m) => m.role === "staff" || m.role === "mgmt");
-    filter = fromStaff ? `building_id=eq.${b}&approved=is.true` : `building_id=eq.${b}&approved=is.true&role=in.(staff,mgmt)`;
-    title = "New notice · Nouvel avis";
-    text = row.title; url = APP + "#noticeboard";
-  } else if (body.kind === "message") {
-    filter = `building_id=eq.${b}&approved=is.true&unit=eq.${q(row.unit)}`;
-    title = row.title; text = row.body ?? "Message from management · Message de la gestion"; url = APP + "#messages";
-  } else {
-    filter = `building_id=eq.${b}&approved=is.true&unit=eq.${q(row.unit)}`;
-    title = "Package for you · Colis pour vous";
-    text = `Unit ${row.unit} · Logement ${row.unit}`; url = APP;
-  }
-  const members = await (await rest(`members?${filter}&select=user_id`)).json();
-  const ids = (members as { user_id: string }[]).map((m) => m.user_id).filter((x) => x !== uid);
-  if (!ids.length) return json({ sent: 0 });
-  const subs = await (await rest(`push_subscriptions?user_id=in.(${ids.map(q).join(",")})&select=id,endpoint,p256dh,auth`)).json();
-  const payload = enc.encode(JSON.stringify({ title: String(title).slice(0, 120), body: String(text).slice(0, 300), url }));
+// Sends one notification to every phone of these people.
+async function sendTo(ids: string[], m: Msg) {
+  if (!ids.length) return 0;
   const pub = env("VAPID_PUBLIC_KEY"), priv = env("VAPID_PRIVATE_JWK");
-  if (!pub || !priv) return json({ error: "notification keys missing" }, 500);
+  if (!pub || !priv) throw new Error("notification keys missing");
+  const subs = await (await rest(`push_subscriptions?user_id=in.(${ids.map(q).join(",")})&select=id,endpoint,p256dh,auth`)).json();
+  const payload = enc.encode(JSON.stringify({ title: String(m.title).slice(0, 120), body: String(m.body).slice(0, 300), url: m.url }));
   let sent = 0;
   await Promise.all((subs as { id: string; endpoint: string; p256dh: string; auth: string }[]).map(async (s) => {
     try {
@@ -134,7 +114,100 @@ export async function handler(req: Request) {
       else console.log("push failed", r.status, await r.text());
     } catch (e) { console.log("push error", String(e)); }
   }));
-  return json({ sent });
+  return sent;
+}
+const people = async (filter: string, not?: string) =>
+  ((await (await rest(`members?${filter}&approved=is.true&select=user_id`)).json()) as { user_id: string }[])
+    .map((m) => m.user_id).filter((x) => x !== not);
+
+// Once a day (called by the database's scheduler): remind staff about jobs that are due.
+// Each job is reminded at most once a day, so extra calls do nothing.
+async function runDue() {
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
+  const jobs = await (await rest(`jobs?done=is.false&next_due=lte.${today}&or=(reminded_on.is.null,reminded_on.lt.${today})&select=id,building_id,title,next_due,for_role`)).json() as
+    { id: string; building_id: string; title: string; next_due: string; for_role: string }[];
+  let sent = 0;
+  const groups = new Map<string, typeof jobs>();
+  for (const j of jobs) { const k = j.building_id + "|" + j.for_role; groups.set(k, [...(groups.get(k) ?? []), j]); }
+  for (const [k, list] of groups) {
+    const [b, role] = k.split("|");
+    const roles = role === "both" ? STAFF : `role=eq.${q(role)}`;
+    const ids = await people(`building_id=eq.${q(b)}&${roles}`);
+    const late = list.filter((j) => j.next_due < today).length;
+    sent += await sendTo(ids, {
+      title: list.length === 1 ? `Job due · Tâche à faire: ${list[0].title}` : `${list.length} jobs due · ${list.length} tâches à faire`,
+      body: list.map((j) => j.title).join(", ") + (late ? ` (${late} late · ${late} en retard)` : ""),
+      url: APP + "#jobs",
+    });
+    await rest(`jobs?id=in.(${list.map((j) => q(j.id)).join(",")})`, { method: "PATCH", body: JSON.stringify({ reminded_on: today }) });
+  }
+  return json({ jobs: jobs.length, sent });
+}
+
+export async function handler(req: Request) {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
+  // The app asks for the public half of the notification keys with a GET.
+  if (req.method === "GET") return json({ vapid: env("VAPID_PUBLIC_KEY") || null });
+  if (req.method !== "POST") return json({ error: "POST only" }, 405);
+  let body: { kind?: string; id?: string };
+  try { body = await req.json(); } catch { return json({ error: "bad request" }, 400); }
+  try {
+    if (body.kind === "due") return await runDue();
+    const auth = req.headers.get("Authorization") ?? "";
+    const who = await fetch(`${URL_}/auth/v1/user`, { headers: { apikey: PUBLISHABLE, Authorization: auth } });
+    if (!who.ok) return json({ error: "sign in first" }, 401);
+    const uid = (await who.json()).id as string;
+    const table = ({ package: "packages", notice: "notices", message: "unit_messages", repair: "repairs", entry: "entry_notices" } as Record<string, string>)[body.kind ?? ""];
+    if (!table || !/^[0-9a-f-]{36}$/.test(body.id ?? "")) return json({ error: "bad request" }, 400);
+    const row = (await (await rest(`${table}?id=eq.${q(body.id!)}&select=*`)).json())?.[0];
+    if (!row) return json({ error: "not found" }, 404);
+    const b = `building_id=eq.${q(row.building_id)}`, unit = `${b}&unit=eq.${q(row.unit)}`;
+    // Only the person who just made the change can send its notification.
+    const mine = (by: string | null, at: string | null) => by === uid && recent(at);
+    let ids: string[] = [], m: Msg;
+    if (body.kind === "package") {
+      if (!mine(row.logged_by, row.logged_at)) return json({ error: "not yours" }, 403);
+      ids = await people(unit, uid);
+      m = { title: "Package for you · Colis pour vous", body: `Unit ${row.unit} · Logement ${row.unit}`, url: APP };
+    } else if (body.kind === "message") {
+      if (!mine(row.sent_by, row.sent_at)) return json({ error: "not yours" }, 403);
+      ids = await people(unit, uid);
+      m = { title: row.title, body: row.body ?? "Message from management · Message de la gestion", url: APP + "#messages" };
+    } else if (body.kind === "notice") {
+      if (!mine(row.posted_by, row.posted_at)) return json({ error: "not yours" }, 403);
+      // A notice from management or the concierge goes to everyone; a tenant's notice only to them.
+      const me = (await (await rest(`members?${b}&user_id=eq.${q(uid)}&approved=is.true&select=role`)).json()) as { role: string }[];
+      const fromStaff = me.some((x) => x.role === "staff" || x.role === "mgmt");
+      ids = await people(fromStaff ? b : `${b}&${STAFF}`, uid);
+      m = row.urgent
+        ? { title: row.title, body: row.body ?? "SmartLogement", url: APP + "#noticeboard" }
+        : { title: "New notice · Nouvel avis", body: row.title, url: APP + "#noticeboard" };
+    } else if (body.kind === "repair") {
+      if (!mine(row.updated_by, row.updated_at)) return json({ error: "not yours" }, 403);
+      if (row.status === "new") {
+        ids = await people(`${b}&${STAFF}`, uid);
+        m = { title: "New repair request · Nouvelle demande de réparation", body: `Unit ${row.unit} · Logement ${row.unit}: ${row.title}`, url: APP + "#repairs" };
+      } else {
+        ids = await people(unit, uid);
+        const extra = [row.status === "scheduled" ? row.scheduled_for : null, row.staff_note].filter(Boolean).join(" · ");
+        m = { title: REPAIR[row.status] ?? "Repair update · Mise à jour de la réparation", body: row.title + (extra ? ` · ${extra}` : ""), url: APP + "#repairs" };
+      }
+    } else {
+      if (row.answered_by && mine(row.answered_by, row.answered_at)) {
+        ids = await people(`${b}&${STAFF}`, uid);
+        m = row.answer === "ok"
+          ? { title: `Unit ${row.unit} said OK · Le logement ${row.unit} a dit OK`, body: `${row.reason} · ${when(row.starts_at, row.ends_at)}`, url: APP + "#messages" }
+          : { title: `Unit ${row.unit} asks for another time · Le logement ${row.unit} demande un autre moment`, body: row.answer_note ?? row.reason, url: APP + "#messages" };
+      } else if (mine(row.sent_by, row.sent_at)) {
+        ids = await people(unit, uid);
+        m = { title: "Entry notice · Avis d'entrée", body: `${when(row.starts_at, row.ends_at)} · ${row.reason}`, url: APP + "#messages" };
+      } else return json({ error: "not yours" }, 403);
+    }
+    return json({ sent: await sendTo(ids, m) });
+  } catch (e) {
+    console.log("notify error", String(e));
+    return json({ error: String((e as Error).message ?? e) }, 500);
+  }
 }
 
 Deno.serve(handler);
