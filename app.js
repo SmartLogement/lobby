@@ -19,6 +19,11 @@ const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth
 const dfmt=s=>{const[y,m,d]=String(s||"").split("-").map(Number);if(!y)return"";return new Date(y,m-1,d).toLocaleDateString(loc(),{weekday:"short",month:"short",day:"numeric"})};
 const normUnit=s=>String(s||"").trim().toUpperCase().replace(/[^0-9A-Z-]/g,"").slice(0,6);
 const appUrl=()=>location.origin+location.pathname;
+// A poster's QR code opens the app with ?join=CODE; keep the code for the join screen, through sign-in.
+const CODE_KEY="sl-join-code";
+{const q=new URLSearchParams(location.search).get("join");if(q&&/^[A-Za-z0-9]{3,12}$/.test(q)){try{localStorage.setItem(CODE_KEY,q.toUpperCase())}catch(e){}history.replaceState(null,"",appUrl()+location.hash)}}
+const savedCode=()=>{try{return localStorage.getItem(CODE_KEY)||""}catch(e){return""}};
+const joinLink=c=>appUrl()+"?join="+encodeURIComponent(c);
 
 const sb=window.supabase.createClient(CFG.url,CFG.key);
 let uid=null,email="",me=null,building=null,chan=null,cat="all",carrier="canadapost",loaded=false;
@@ -43,7 +48,7 @@ async function afterAuth(session){
   const r=await sb.from("members").select("*").eq("user_id",uid);
   if(r.error){console.error(r.error);show("sAuth");$("authMsg").textContent=t("failed");return}
   me=r.data[0]||null;
-  if(!me){show("sJoin");texts();return}
+  if(!me){if(!$("jCode").value)$("jCode").value=savedCode();show("sJoin");texts();return}
   if(!me.approved){show("sWait");texts();return}
   await startApp();
 }
@@ -56,6 +61,7 @@ $("joinForm").addEventListener("submit",async e=>{e.preventDefault();const c=$("
   if(!c){m.textContent=t("errCode");return}if(!u){m.textContent=t("errUnit");return}
   const r=await sb.rpc("join_building",{code:c,unit_no:u,name:$("jName").value.trim()});
   if(r.error){m.textContent=/unknown code/.test(r.error.message||"")?t("badCode"):t("failed");return}
+  try{localStorage.removeItem(CODE_KEY)}catch(e){}
   loaded=false;afterAuth((await sb.auth.getSession()).data.session)});
 $("recheck").onclick=async()=>{loaded=false;afterAuth((await sb.auth.getSession()).data.session)};
 document.addEventListener("click",async e=>{if(e.target.closest("[data-signout]")){$("whoSheet").hidden=true;await sb.auth.signOut();loaded=false;afterAuth(null)}});
@@ -124,7 +130,7 @@ function render(){
     $("cntMb").textContent=pend.length?"("+pend.length+")":"";
     $("pending").innerHTML=pend.length?pend.map(m=>`<li><span class="unit">${esc(m.unit)}</span><div><strong>${esc(m.display_name||t("neighbour"))}</strong><div class="sub">${esc(ago(m.joined_at))}</div></div><div class="row"><button class="btn" type="button" data-approve="${esc(m.user_id)}">${esc(t("approve"))}</button><button class="btn ghost" type="button" data-decline="${esc(m.user_id)}">${esc(t("decline"))}</button></div></li>`).join(""):`<li class="sub" style="display:block">${esc(t("nonePending"))}</li>`;
     $("memberList").innerHTML=appr.map(m=>`<li><span class="unit">${esc(m.unit)}</span><div><strong>${esc(m.display_name||t("neighbour"))}</strong></div>${m.user_id===uid?`<span class="sub">${esc(t(m.role))}</span>`:`<select data-role="${esc(m.user_id)}" aria-label="${esc(t("roleL"))}">${ROLES.map(r=>`<option value="${r}"${r===m.role?" selected":""}>${esc(t(r))}</option>`).join("")}</select>`}</li>`).join("");
-    $("joinCodeShow").textContent=building.join_code;$("linkShow").textContent=appUrl()}
+    $("joinCodeShow").textContent=building.join_code;$("linkShow").textContent=joinLink(building.join_code)}
   const al=myAlerts();$("badge").hidden=!al.length;$("badge").textContent=al.length;
   if(!$("bellSheet").hidden)$("alertList").innerHTML=al.length?al.map(a=>`<li>${esc(a.txt)}</li>`).join(""):`<li class="sub">${esc(t("noAlerts"))}</li>`;
 }
@@ -145,7 +151,7 @@ document.addEventListener("click",async e=>{
   const dc=e.target.closest("[data-decline]");if(dc){memberAct(dc.dataset.decline,"delete");return}
 });
 document.addEventListener("change",e=>{const r=e.target.closest("select[data-role]");if(r)memberAct(r.dataset.role,"role",r.value)});
-$("copyInvite").onclick=()=>{const txt=t("invite",{l:appUrl(),c:building.join_code});const done=()=>$("mbMsg").textContent=t("copied");try{navigator.clipboard.writeText(txt).then(done,()=>{$("mbMsg").textContent=txt})}catch(err){$("mbMsg").textContent=txt}};
+$("copyInvite").onclick=()=>{const txt=t("invite",{l:joinLink(building.join_code),c:building.join_code});const done=()=>$("mbMsg").textContent=t("copied");try{navigator.clipboard.writeText(txt).then(done,()=>{$("mbMsg").textContent=txt})}catch(err){$("mbMsg").textContent=txt}};
 $("whoBtn").onclick=()=>{$("whoH").textContent=$("whoBtn").textContent;$("whoInfo").textContent=t("whoInfo",{e:email});$("whoSheet").hidden=false;$("whoDone").focus()};
 $("whoDone").onclick=()=>{$("whoSheet").hidden=true;$("whoBtn").focus()};
 $("bellBtn").onclick=()=>{$("bellSheet").hidden=false;render();$("bellDone").focus()};
