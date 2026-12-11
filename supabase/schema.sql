@@ -245,11 +245,11 @@ grant execute on function make_phone_code(), claim_phone_code(text) to authentic
 -- SmartLogement update 5: repair requests, entry notices, maintenance jobs,
 -- urgent alerts and the building info page. Safe to run more than once.
 
-create or replace function try_uuid(x text) returns uuid language plpgsql immutable as $$
+create or replace function try_uuid(x text) returns uuid language plpgsql immutable set search_path = '' as $$
 begin return x::uuid; exception when others then return null; end $$;
 
 -- Keeps "who changed it, and when" honest on every change.
-create or replace function stamp_update() returns trigger language plpgsql as $$
+create or replace function stamp_update() returns trigger language plpgsql set search_path = '' as $$
 begin new.updated_at := now(); new.updated_by := auth.uid(); return new; end $$;
 
 -- 1. Repair requests ------------------------------------------------------
@@ -280,7 +280,10 @@ create policy "staff and the unit see repairs" on repairs for select
 drop policy if exists "members report repairs" on repairs;
 create policy "members report repairs" on repairs for insert
   with check (my_role(building_id) is not null and reported_by = auth.uid() and status = 'new'
-              and (my_role(building_id) in ('staff','mgmt') or unit = my_unit(building_id)));
+              and coalesce(updated_by, auth.uid()) = auth.uid()
+              and (my_role(building_id) in ('staff','mgmt')
+                   or (unit = my_unit(building_id) and assigned_to is null
+                       and staff_note is null and scheduled_for is null)));
 drop policy if exists "staff update repairs" on repairs;
 create policy "staff update repairs" on repairs for update
   using (my_role(building_id) in ('staff','mgmt'));
@@ -403,6 +406,12 @@ create policy "members post, only management pins" on notices for insert
   with check (my_role(building_id) is not null and posted_by = auth.uid()
               and (not pinned or my_role(building_id) = 'mgmt')
               and (not urgent or my_role(building_id) in ('staff','mgmt')));
+-- Editing a notice can't turn it urgent either, unless you're management or the concierge.
+drop policy if exists "author or management edits" on notices;
+create policy "author or management edits" on notices for update
+  using (posted_by = auth.uid() or my_role(building_id) = 'mgmt')
+  with check ((not pinned or my_role(building_id) = 'mgmt')
+              and (not urgent or my_role(building_id) in ('staff','mgmt')));
 
 -- 5. Building info page, in English and French -------------------------
 create table if not exists building_info (
@@ -499,3 +508,10 @@ do $$ begin
          body := '{"kind":"due"}'::jsonb)$c$);
 exception when others then raise notice 'Daily reminders were not scheduled: %', sqlerrm;
 end $$;
+
+-- Only the database's own scheduler makes web calls; app users never do.
+do $$ begin
+  revoke execute on all functions in schema net from anon, authenticated, public;
+  revoke usage on schema net from anon, authenticated;
+  revoke all on all tables in schema cron from anon, authenticated;
+exception when others then null; end $$;
