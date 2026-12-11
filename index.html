@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lobby</title>
+<meta name="description" content="Packages and notices for our building / Colis et avis pour notre immeuble">
+<meta name="theme-color" content="#a3321f">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>
+.screen{max-width:460px;margin:0 auto;padding:28px max(5vw,16px) 48px}
+.screen .btn{width:100%;margin-top:16px}
+.google{background:var(--bg);color:var(--ink);border:1.5px solid var(--line)}
+.or{color:var(--muted);text-align:center;margin:18px 0 0}
+.code{font-family:Archivo,sans-serif;font-weight:800;font-size:28px;letter-spacing:.08em}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="row">
+    <div class="brand"><h1>Lobby</h1><p id="bname"></p></div>
+    <div class="row" id="topBtns" hidden>
+      <button class="chip" id="langBtn" type="button">FR</button>
+      <button class="chip" id="whoBtn" type="button"></button>
+      <button class="chip bell" id="bellBtn" type="button" aria-label="Alerts"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22Zm7-6V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 0 0-3 0v.66A7 7 0 0 0 5 11v5l-2 2v1h18v-1l-2-2Z"/></svg><span class="badge" id="badge" hidden>0</span></button>
+    </div>
+    <button class="chip" id="langBtn2" type="button">FR</button>
+  </div>
+  <nav class="tabs" id="tabs" aria-label="Sections" hidden>
+    <a href="#packages" id="tabPk"><span data-t="tabPk">Packages</span><small id="cntPk"></small></a>
+    <a href="#noticeboard" id="tabNb"><span data-t="tabNb">Noticeboard</span><small id="cntNb"></small></a>
+    <a href="#members" id="tabMb" hidden><span data-t="tabMb">Members</span><small id="cntMb"></small></a>
+  </nav>
+  <div style="height:14px" id="padTop"></div>
+</header>
+
+<section class="screen" id="sLoading"><p class="note" data-t="loading">Loading…</p></section>
+
+<section class="screen" id="sAuth" hidden>
+  <h2 data-t="signInH">Sign in</h2>
+  <p class="note" data-t="signInNote">Sign in once on this phone to see your building's packages and notices.</p>
+  <button class="btn google" id="googleBtn" type="button" hidden data-t="google">Continue with Google</button>
+  <p class="or" id="orLine" hidden data-t="or">or</p>
+  <form id="emailForm" novalidate>
+    <label for="email" data-t="email">Email</label>
+    <input id="email" type="email" autocomplete="email" inputmode="email">
+    <button class="btn" type="submit" data-t="sendLink">Email me a sign-in link</button>
+    <p class="msg" id="authMsg" role="status"></p>
+  </form>
+</section>
+
+<section class="screen" id="sJoin" hidden>
+  <h2 data-t="joinH">Join your building</h2>
+  <p class="note" data-t="joinNote">Ask management or a neighbour for the building's join code.</p>
+  <form id="joinForm" novalidate>
+    <label for="jCode" data-t="joinCode">Join code</label>
+    <input id="jCode" autocomplete="off" autocapitalize="characters" maxlength="12">
+    <label for="jUnit" data-t="unit">Unit</label>
+    <input id="jUnit" inputmode="numeric" autocomplete="off" maxlength="6">
+    <label for="jName"><span data-t="yourName" style="font-weight:700;color:inherit">Your name</span> <span data-t="optional">optional</span></label>
+    <input id="jName" autocomplete="name" maxlength="60">
+    <button class="btn" type="submit" data-t="join">Join</button>
+    <p class="msg" id="joinMsg" role="status"></p>
+  </form>
+  <button class="linkbtn" type="button" data-signout data-t="signOut">Sign out</button>
+</section>
+
+<section class="screen" id="sWait" hidden>
+  <h2 data-t="waitH">Almost there</h2>
+  <p data-t="waitNote">Building management needs to approve you. You'll get in as soon as they do.</p>
+  <button class="btn" type="button" id="recheck" data-t="recheck">Check again</button>
+  <button class="linkbtn" type="button" data-signout data-t="signOut">Sign out</button>
+</section>
+
+<main id="sApp" hidden>
+  <section class="view" id="vPk">
+    <div class="grid">
+      <div>
+        <h2 id="forYouH"></h2>
+        <div class="parcels" id="mine"></div>
+        <h3 data-t="inLobby">All packages in the lobby</h3>
+        <input id="find" type="search" data-ph="search" autocomplete="off">
+        <ul class="list" id="lobby"></ul>
+        <details><summary data-t="pickedUp">Picked up this week</summary><ul class="list" id="done"></ul></details>
+      </div>
+      <form class="panel form side" id="pkForm" novalidate>
+        <h2 data-t="logBtn">Log a package</h2>
+        <div class="two">
+          <div><label for="pkUnit" data-t="unit">Unit</label><input id="pkUnit" inputmode="numeric" autocomplete="off" maxlength="6"></div>
+          <div><label for="pkSize" data-t="size">Size</label><select id="pkSize"></select></div>
+        </div>
+        <label for="pkName"><span data-t="nameOnLabel" style="font-weight:700;color:inherit">Name on the label</span> <span data-t="optional">optional</span></label>
+        <input id="pkName" autocomplete="off" maxlength="60">
+        <label data-t="carrier">Carrier</label>
+        <div class="seg" id="pkCarrier" role="group"></div>
+        <label for="pkSpot" data-t="where">Left at</label>
+        <select id="pkSpot"></select>
+        <label for="pkNote"><span data-t="note" style="font-weight:700;color:inherit">Note</span> <span data-t="optional">optional</span></label>
+        <input id="pkNote" autocomplete="off" maxlength="120">
+        <button class="btn" type="submit" data-t="save">Log it and notify</button>
+        <p class="msg" id="pkMsg" role="status"></p>
+      </form>
+    </div>
+  </section>
+
+  <section class="view" id="vNb" hidden>
+    <div class="grid">
+      <div>
+        <h2 data-t="tabNb">Noticeboard</h2>
+        <div class="seg" id="cats" role="group" style="margin-bottom:14px"></div>
+        <div class="board" id="board"></div>
+        <details><summary data-t="pastN">Past notices</summary><div class="board" id="past"></div></details>
+      </div>
+      <form class="panel form side" id="nbForm" novalidate>
+        <h2 data-t="post">Post a notice</h2>
+        <label for="nbTitle" data-t="title">Title</label>
+        <input id="nbTitle" maxlength="80" autocomplete="off">
+        <label for="nbBody" data-t="details">Details</label>
+        <textarea id="nbBody" maxlength="800"></textarea>
+        <label for="nbCat" data-t="category">Category</label>
+        <select id="nbCat"></select>
+        <div class="two">
+          <div><label for="nbFrom"><span data-t="fromD" style="font-weight:700;color:inherit">From</span> <span data-t="optional">optional</span></label><input id="nbFrom" type="date"></div>
+          <div><label for="nbUntil"><span data-t="untilD" style="font-weight:700;color:inherit">Until</span> <span data-t="optional">optional</span></label><input id="nbUntil" type="date"></div>
+        </div>
+        <label class="check" id="pinWrap"><input type="checkbox" id="nbPin"> <span data-t="pin">Pin to the top</span></label>
+        <button class="btn" type="submit" data-t="publish">Post it</button>
+        <p class="msg" id="nbMsg" role="status"></p>
+      </form>
+    </div>
+  </section>
+
+  <section class="view" id="vMb" hidden>
+    <div class="grid">
+      <div>
+        <h2 data-t="pendingH">Waiting for approval</h2>
+        <ul class="list" id="pending"></ul>
+        <h3 data-t="membersH">Members</h3>
+        <ul class="list" id="memberList"></ul>
+      </div>
+      <div class="panel side">
+        <h2 data-t="shareH">Invite neighbours</h2>
+        <p data-t="shareNote">Give them this link and the join code.</p>
+        <p class="code" id="joinCodeShow"></p>
+        <p class="sub" id="linkShow" style="overflow-wrap:anywhere"></p>
+        <button class="btn" type="button" id="copyInvite" style="width:100%" data-t="copyInvite">Copy the invitation</button>
+        <p class="msg" id="mbMsg" role="status"></p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="sheet" id="whoSheet" hidden><div role="dialog" aria-modal="true" aria-labelledby="whoH">
+  <h2 id="whoH"></h2>
+  <p id="whoInfo" class="note"></p>
+  <button class="btn ghost" type="button" data-signout style="width:100%" data-t="signOut">Sign out</button>
+  <button class="btn" id="whoDone" type="button" style="width:100%;margin-top:10px" data-t="done">Done</button>
+</div></div>
+
+<div class="sheet" id="bellSheet" hidden><div role="dialog" aria-modal="true" aria-labelledby="bellH">
+  <h2 id="bellH" data-t="alerts">Alerts</h2>
+  <ul class="alerts" id="alertList"></ul>
+  <button class="btn" id="bellDone" type="button" style="width:100%" data-t="done">Done</button>
+</div></div>
+
+<div class="toast" id="toast" role="status" hidden><span id="toastTxt"></span><button id="toastBtn" type="button" hidden></button></div>
+
+<script src="config.js"></script>
+<script src="vendor/supabase-2.119.2.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
