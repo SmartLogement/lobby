@@ -187,7 +187,7 @@ async function removeNotice(id){const copy={...data.notices.get(id)};const r=awa
 async function memberAct(userId,act,val){const q=sb.from("members");const r=act==="delete"?await q.delete().eq("user_id",userId).eq("building_id",me.building_id):await q.update(act==="approve"?{approved:true}:{role:val}).eq("user_id",userId).eq("building_id",me.building_id);if(ok(r)){await loadMembers();render();if(act==="approve")$("mbMsg").textContent=t("approved")}}
 
 /* ---------- screen ---------- */
-function texts(){document.documentElement.lang=lang;document.querySelectorAll("[data-t]").forEach(e=>e.textContent=t(e.dataset.t));document.querySelectorAll("[data-ph]").forEach(e=>e.placeholder=t(e.dataset.ph));
+function texts(){document.documentElement.lang=lang;document.querySelectorAll("[data-t]").forEach(e=>e.textContent=t(e.dataset.t));document.querySelectorAll("[data-ph]").forEach(e=>e.placeholder=t(e.dataset.ph));document.querySelectorAll("[data-alt]").forEach(e=>e.alt=t(e.dataset.alt));
   for(const b of[$("langBtn"),$("langBtn2")]){b.textContent=t("lang");b.setAttribute("aria-label",t("langName"))}}
 function myAlerts(){const out=[];if(me.role==="tenant")for(const[id,p]of data.packages)if(!p.picked_up_at&&p.unit===me.unit&&p.logged_by!==uid&&!seen.pk.includes(id))out.push({at:ms(p.logged_at),txt:t("alertPk",{spot:spotT(p.spot),t:ago(p.logged_at)})});
   for(const n of data.notices.values())if(ms(n.posted_at)>seen.nb&&n.posted_by!==uid)out.push({at:ms(n.posted_at),txt:t("alertNb",{x:n.title})});
@@ -267,7 +267,7 @@ texts();
 
 /* ---------- phase 2: repairs, entry notices, jobs, urgent alerts, building info ---------- */
 // Each part turns on by itself once database update 5 has run; until then its tab stays hidden.
-Object.assign(T.en,{tabRp:"Repairs",tabInfo:"Info",tabJobs:"Jobs",
+Object.assign(T.en,{bldAlt:"The front of our building at 1425 Rue Beaubien Est",tabRp:"Repairs",tabInfo:"Info",tabJobs:"Jobs",
   rpMine:"Repairs for unit {u}",rpAll:"Repair requests",rpOpen:"Open",rpDone:"Done",rpNone:"No repair requests here.",rpNew:"Report a repair",rpNote:"Management and the concierge get a notification. You get one each time the status changes.",rpWhat:"What needs fixing?",rpPhoto:"Photo",rpSend:"Send the request",rpSent:"Sent. Management and the concierge are notified.",rpPhotoFail:"That photo didn't upload. Try another photo, or send without one.",rpWhen:"When",rpNoteU:"Note to the unit",rpSave:"Save and notify the unit",rpSaved:"Saved. The unit is notified.",rpBy:"Reported by {w}",rpRemoved:"Repair request removed.",rpDelQ:"Remove this repair request? Only do this if it was sent by mistake.",
   st_new:"New",st_received:"Received",st_scheduled:"Scheduled",st_fixed:"Fixed",st_cancelled:"Closed",statusL:"Status",
   alertRpNew:"New repair request from unit {u}: {x}",alertRp:"Repair update: {x} is {s}",
@@ -277,7 +277,7 @@ Object.assign(T.en,{tabRp:"Repairs",tabInfo:"Info",tabJobs:"Jobs",
   for_both:"Concierge and management",for_staff:"Concierge",for_mgmt:"Management",alertJobs:"{n} maintenance job(s) due",
   urgentBtn:"Urgent",urgH:"Send an urgent alert",urgNote:"It goes to every phone in the building right away. If the fire alarm is ringing, everyone follows the building's fire procedure. This app never replaces the alarm.",urgOwn:"Or write your own",urgSend:"Send to everyone",urgSent:"Urgent alert sent to everyone.",urgQ:"Send this to everyone now?",cancel:"Cancel",urgent:"Urgent",dismiss:"Hide",
   tabInfoH:"Building info",infoEdit:"Edit this page",infoNote:"Lines that start with # become headings. Phone numbers become buttons you can tap to call.",infoEn:"English",infoFr:"French",saveBtn:"Save",infoSaved:"Saved.",infoUpd:"Updated {t}",infoEmpty:"Management hasn't added anything yet.",call:"Call"});
-Object.assign(T.fr,{tabRp:"Réparations",tabInfo:"Infos",tabJobs:"Entretien",
+Object.assign(T.fr,{bldAlt:"La façade de notre immeuble au 1425, rue Beaubien Est",tabRp:"Réparations",tabInfo:"Infos",tabJobs:"Entretien",
   rpMine:"Réparations pour le logement {u}",rpAll:"Demandes de réparation",rpOpen:"En cours",rpDone:"Terminées",rpNone:"Aucune demande de réparation ici.",rpNew:"Demander une réparation",rpNote:"La gestion et le concierge reçoivent une notification. Vous en recevez une à chaque changement.",rpWhat:"Qu'est-ce qui doit être réparé?",rpPhoto:"Photo",rpSend:"Envoyer la demande",rpSent:"Envoyé. La gestion et le concierge sont avisés.",rpPhotoFail:"La photo n'a pas été envoyée. Essayez une autre photo, ou envoyez sans photo.",rpWhen:"Quand",rpNoteU:"Note pour le logement",rpSave:"Enregistrer et aviser le logement",rpSaved:"Enregistré. Le logement est avisé.",rpBy:"Demandé par {w}",rpRemoved:"Demande retirée.",rpDelQ:"Retirer cette demande? Faites-le seulement si elle a été envoyée par erreur.",
   st_new:"Nouvelle",st_received:"Reçue",st_scheduled:"Prévue",st_fixed:"Réparée",st_cancelled:"Fermée",statusL:"Statut",
   alertRpNew:"Nouvelle demande de réparation du logement {u} : {x}",alertRp:"Réparation : {x} est {s}",
