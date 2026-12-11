@@ -4,8 +4,8 @@
    COLOUR forest-green header band (#2E5E4E), kraft tan parcels, white or deep ground, blue for notices
    TYPE Archivo 800 for titles + Atkinson Hyperlegible for everything people read
    LAYOUT phone: header, tabs, your parcels, lobby list, form; laptop: list left, form right */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#15110e);--ink:light-dark(#1d1915,#f3ece5);--muted:light-dark(#655c55,#b9ada3);--line:light-dark(#e6dfd9,#3a302a);--surf:light-dark(#f6f2ee,#211a16);--band:light-dark(#2e5e4e,#1d3b31);--brick:light-dark(#2e5e4e,#8fcbb3);--err:light-dark(#b3261e,#f2b8b5);--kraft:light-dark(#e3c294,#5e4729);--kink:light-dark(#3a2810,#f7e8d0);--tape:light-dark(#c9a46e,#7a5d38);--blue:light-dark(#1f57b5,#8ab4ff);--paper:light-dark(#fffdf8,#2a221d);--pin:light-dark(#fff3c4,#3d3418)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:light;--bg:light-dark(#ffffff,#15110e);--ink:light-dark(#1d1915,#f3ece5);--muted:light-dark(#655c55,#b9ada3);--line:light-dark(#e6dfd9,#3a302a);--surf:light-dark(#f6f2ee,#211a16);--band:light-dark(#2f7d5f,#1d3b31);--brick:light-dark(#2f7d5f,#8fcbb3);--err:light-dark(#b3261e,#f2b8b5);--kraft:light-dark(#e3c294,#5e4729);--kink:light-dark(#3a2810,#f7e8d0);--tape:light-dark(#c9a46e,#7a5d38);--blue:light-dark(#1f57b5,#8ab4ff);--paper:light-dark(#fffdf8,#2a221d);--pin:light-dark(#fff3c4,#3d3418)}
+:root,:root[data-theme]{color-scheme:light}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{margin:0}
