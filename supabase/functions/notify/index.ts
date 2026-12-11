@@ -9,6 +9,7 @@
 //   entry    -> the unit for a new entry notice; management and the concierge for the unit's answer
 //   courier  -> no sign-in: a delivery person scanned the lobby poster; logs the package with its photo
 //               and notifies that unit (limited per phone, per unit and per building)
+//   delete_me -> the signed-in person deletes their own account
 //   due      -> once a day, called by the database: jobs that are due, to management and the concierge;
 //               also forgets the phones of people who were removed
 // Notification keys: the VAPID_PUBLIC_KEY and VAPID_PRIVATE_JWK secrets if they're set; otherwise the
@@ -262,6 +263,22 @@ export async function handler(req: Request) {
       const n = (await (await rest(`push_subscriptions?user_id=eq.${q(uid)}&select=id`)).json() as unknown[]).length;
       const sent = await sendTo([uid], { title: "SmartLogement", body: "Notifications work on this phone. · Les notifications fonctionnent sur ce téléphone.", url: APP });
       return json({ phones: n, sent });
+    }
+    // "Delete my account": removes the person's sign-in. Their membership, saved phones and phone codes go with it;
+    // packages, notices and repairs they logged stay for the building, without their name.
+    // A building's last manager can't delete themselves while other people are in it.
+    if (body.kind === "delete_me") {
+      const mine = (await (await rest(`members?user_id=eq.${q(uid)}&role=eq.mgmt&approved=is.true&select=building_id`)).json()) as { building_id: string }[];
+      for (const m of mine) {
+        const others = (await (await rest(`members?building_id=eq.${q(m.building_id)}&user_id=neq.${q(uid)}&select=role,approved`)).json()) as { role: string; approved: boolean }[];
+        if (others.length && !others.some((o) => o.role === "mgmt" && o.approved)) return json({ error: "last manager" }, 409);
+      }
+      const h: Record<string, string> = { apikey: SECRET };
+      if (SECRET.split(".").length === 3) h.Authorization = "Bearer " + SECRET;
+      const del = await fetch(`${URL_}/auth/v1/admin/users/${uid}`, { method: "DELETE", headers: h });
+      if (!del.ok) { console.log("delete account failed", del.status, await del.text()); return json({ error: "delete" }, 500); }
+      console.log("account deleted", uid);
+      return json({ deleted: true });
     }
     const table = ({ package: "packages", notice: "notices", message: "unit_messages", repair: "repairs", entry: "entry_notices" } as Record<string, string>)[body.kind ?? ""];
     if (!table || !/^[0-9a-f-]{36}$/.test(body.id ?? "")) return json({ error: "bad request" }, 400);

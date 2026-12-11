@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=14">
+<link rel="stylesheet" href="style.css?v=15">
 <style>
 .screen{max-width:460px;margin:0 auto;padding:28px max(5vw,16px) 48px}
 .screen .btn{width:100%;margin-top:16px}
@@ -105,6 +105,7 @@
   <p class="note" data-t="moveNote" style="margin-top:20px">Get a phone code here, then enter it there.</p>
   <button class="btn ghost" type="button" data-getcode data-t="getCode">Get my phone code</button>
   <button class="linkbtn" type="button" data-signout data-t="signOut">Sign out</button>
+  <button class="linkbtn" type="button" data-delacct data-t="delAcct" style="color:var(--err)">Delete my account</button>
 </section>
 
 <main id="sApp" hidden>
@@ -353,6 +354,7 @@
   </div>
   <button class="btn ghost" type="button" data-signout style="width:100%;margin-top:16px" data-t="signOut">Sign out</button>
   <button class="btn" id="whoDone" type="button" style="width:100%;margin-top:10px" data-t="done">Done</button>
+  <p class="note" style="margin-top:18px;text-align:center"><a href="privacy/" target="_blank" rel="noopener" data-t="privacy">Privacy policy</a> · <button class="linkbtn" type="button" data-delacct data-t="delAcct" style="color:var(--err)">Delete my account</button></p>
 </div></div>
 
 <div class="sheet" id="codeSheet" hidden><div role="dialog" aria-modal="true" aria-labelledby="codeShowH">
@@ -386,8 +388,8 @@
 
 <div class="toast" id="toast" role="status" hidden><span id="toastTxt"></span><button id="toastBtn" type="button" hidden></button></div>
 
-<script src="config.js?v=14"></script>
+<script src="config.js?v=15"></script>
 <script src="vendor/supabase-2.119.2.js"></script>
-<script src="app.js?v=14"></script>
+<script src="app.js?v=15"></script>
 </body>
 </html>
