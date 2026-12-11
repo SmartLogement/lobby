@@ -255,6 +255,8 @@ export async function handler(req: Request) {
     const who = await fetch(`${URL_}/auth/v1/user`, { headers: { apikey: PUBLISHABLE, Authorization: auth } });
     if (!who.ok) return json({ error: "sign in first" }, 401);
     const uid = (await who.json()).id as string;
+    // The app reports why turning on notifications failed on a phone, so it shows in the logs.
+    if (body.kind === "diag") { console.log("push diag", uid, String(body.msg ?? "").slice(0, 400)); return json({ ok: true }); }
     // "Send me a test": goes only to the phones saved for the person asking.
     if (body.kind === "test") {
       const n = (await (await rest(`push_subscriptions?user_id=eq.${q(uid)}&select=id`)).json() as unknown[]).length;
