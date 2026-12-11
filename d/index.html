@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#2f7d5f">
+<meta name="robots" content="noindex">
+<title>Delivery · Livraison — SmartLogement</title>
+<link rel="icon" href="../icon-192.png">
+<style>
+:root{color-scheme:light;--band:#2f7d5f;--ink:#1d1915;--muted:#655c55;--line:#e6dfd9;--surf:#f6f2ee;--err:#b3261e}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:#fff;color:var(--ink);font:17px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{background:var(--band);color:#fff;padding:16px 18px}
+header .row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+header b{font-size:22px;letter-spacing:-.02em}
+header p{margin:4px 0 0;color:#d4e8df;font-size:15px}
+.lang{border:1.5px solid rgba(255,255,255,.6);background:transparent;color:#fff;border-radius:999px;padding:8px 14px;min-height:44px;font:inherit}
+main{max-width:520px;margin:0 auto;padding:20px 18px 48px}
+h1{font-size:26px;line-height:1.15;margin:0 0 6px;letter-spacing:-.02em}
+.note{color:var(--muted);font-size:15px;margin:0 0 18px}
+label{display:block;font-weight:700;margin:18px 0 6px}
+input[type=text]{width:100%;font:inherit;font-size:28px;font-weight:700;letter-spacing:.04em;padding:10px 14px;border:2px solid var(--line);border-radius:12px}
+input[type=text]:focus{outline:3px solid #9fd2bd;border-color:var(--band)}
+.photo{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:6px;width:100%;min-height:150px;border:2px dashed #b9ada3;border-radius:14px;background:var(--surf);font:inherit;font-weight:700;color:var(--ink);cursor:pointer;padding:12px;overflow:hidden}
+.photo img{max-width:100%;max-height:260px;border-radius:10px}
+.photo small{font-weight:400;color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{border:2px solid var(--line);background:#fff;border-radius:999px;padding:9px 14px;min-height:44px;font:inherit;cursor:pointer}
+.chips button[aria-pressed=true]{border-color:var(--band);background:#e6f3ed;font-weight:700}
+.btn{display:block;width:100%;margin-top:26px;border:0;border-radius:14px;padding:16px;min-height:56px;font:inherit;font-size:19px;font-weight:700;background:var(--band);color:#fff;cursor:pointer}
+.btn:disabled{opacity:.6}
+.msg{min-height:1.5em;margin:12px 0 0;font-weight:700}
+.msg.err{color:var(--err)}
+.done{text-align:center;padding:30px 0}
+.done .big{font-size:56px;line-height:1}
+.done h1{margin-top:12px}
+.ghost{background:#fff;color:var(--band);border:2px solid var(--band)}
+</style>
+</head>
+<body>
+<header><div class="row"><div><b>SmartLogement</b><p id="bname"></p></div><button class="lang" id="lang" type="button">FR</button></div></header>
+<main>
+  <section id="form">
+    <h1 data-t="h">Delivering a package?</h1>
+    <p class="note" data-t="note">Tell the tenant it's here. No account or app needed.</p>
+    <form id="f" novalidate>
+      <label for="unit" data-t="unit">Unit number</label>
+      <input type="text" id="unit" inputmode="numeric" autocomplete="off" autocapitalize="characters" maxlength="6">
+      <label for="pic" data-t="photo">Photo of the package</label>
+      <input type="file" id="pic" accept="image/*" capture="environment" hidden>
+      <button class="photo" type="button" id="picBtn"><span id="picTxt" data-t="take">Take a photo</span><small data-t="photoWhy">Required. Show the package where you left it.</small><img id="prev" alt="" hidden></button>
+      <label data-t="where">Where did you leave it?</label>
+      <div class="chips" id="spots" role="group"></div>
+      <label data-t="carrier">Company</label>
+      <div class="chips" id="carriers" role="group"></div>
+      <button class="btn" type="submit" id="send" data-t="send">Notify the tenant</button>
+      <p class="msg" id="msg" role="status"></p>
+    </form>
+  </section>
+  <section id="ok" class="done" hidden>
+    <div class="big" aria-hidden="true">✓</div>
+    <h1 id="okH"></h1>
+    <p class="note" data-t="okNote">Thank you. You can close this page.</p>
+    <button class="btn ghost" type="button" id="again" data-t="again">Another package</button>
+  </section>
+  <section id="bad" hidden><h1 data-t="badH">This code doesn't work</h1><p class="note" data-t="badNote">Please leave the package with the concierge or follow the building's usual instructions.</p></section>
+</main>
+<script src="../config.js"></script>
+<script>
+{
+const T={en:{h:"Delivering a package?",note:"Tell the tenant it's here. No account or app needed.",unit:"Unit number",photo:"Photo of the package",take:"Take a photo",retake:"Take another photo",photoWhy:"Required. Show the package where you left it.",where:"Where did you leave it?",carrier:"Company",send:"Notify the tenant",okH:"Unit {u} has been notified",okNote:"Thank you. You can close this page.",again:"Another package",badH:"This code doesn't work",badNote:"Please leave the package with the concierge or follow the building's usual instructions.",
+  shelf:"Lobby",desk:"Concierge desk",mailroom:"Mailroom",other:"Other",errUnit:"Enter the unit number.",errPhoto:"Take a photo of the package first.",errLimit:"Too many alerts were sent from this phone. Please leave the package with the concierge.",errNet:"That didn't go through. Check your connection and try again.",sending:"Sending…"},
+fr:{h:"Vous livrez un colis?",note:"Avisez le locataire que son colis est arrivé. Aucun compte ni application nécessaire.",unit:"Numéro du logement",photo:"Photo du colis",take:"Prendre une photo",retake:"Reprendre la photo",photoWhy:"Obligatoire. Montrez le colis là où vous l'avez laissé.",where:"Où l'avez-vous laissé?",carrier:"Compagnie",send:"Aviser le locataire",okH:"Le logement {u} a été avisé",okNote:"Merci. Vous pouvez fermer cette page.",again:"Un autre colis",badH:"Ce code ne fonctionne pas",badNote:"Veuillez laisser le colis au concierge ou suivre les consignes habituelles de l'immeuble.",
+  shelf:"Hall d'entrée",desk:"Bureau du concierge",mailroom:"Salle du courrier",other:"Autre",errUnit:"Entrez le numéro du logement.",errPhoto:"Prenez d'abord une photo du colis.",errLimit:"Trop d'alertes ont été envoyées depuis ce téléphone. Veuillez laisser le colis au concierge.",errNet:"L'envoi n'a pas fonctionné. Vérifiez votre connexion et réessayez.",sending:"Envoi…"}};
+const CAR={canadapost:"Canada Post · Postes Canada",purolator:"Purolator",amazon:"Amazon",ups:"UPS",fedex:"FedEx",intelcom:"Intelcom",dhl:"DHL",other:null};
+const SPOTS=["shelf","desk","mailroom"];
+const $=id=>document.getElementById(id),cfg=window.LOBBY_CONFIG||{};
+const code=(new URLSearchParams(location.search).get("c")||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
+let lang=/^fr/i.test(navigator.language||"")?"fr":"en",spot="shelf",carrier="other",photo=null,lastUnit="";
+const t=(k,v={})=>(T[lang][k]||T.en[k]||k).replace(/\{(\w+)\}/g,(_,x)=>v[x]??"");
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+function draw(){document.documentElement.lang=lang;$("lang").textContent=lang==="fr"?"EN":"FR";
+  document.querySelectorAll("[data-t]").forEach(e=>e.textContent=t(e.dataset.t));$("picTxt").textContent=t(photo?"retake":"take");
+  $("spots").innerHTML=SPOTS.map(s=>`<button type="button" data-spot="${s}" aria-pressed="${s===spot}">${esc(t(s))}</button>`).join("");
+  $("carriers").innerHTML=Object.keys(CAR).map(c=>`<button type="button" data-car="${c}" aria-pressed="${c===carrier}">${esc(CAR[c]||t("other"))}</button>`).join("");
+  if(lastUnit)$("okH").textContent=t("okH",{u:lastUnit})}
+$("lang").onclick=()=>{lang=lang==="fr"?"en":"fr";draw()};
+$("spots").onclick=e=>{const b=e.target.closest("[data-spot]");if(b){spot=b.dataset.spot;draw()}};
+$("carriers").onclick=e=>{const b=e.target.closest("[data-car]");if(b){carrier=b.dataset.car;draw()}};
+$("picBtn").onclick=()=>$("pic").click();
+async function shrink(file){
+  let img;try{img=await createImageBitmap(file)}catch(e){img=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=URL.createObjectURL(file)})}
+  const w=img.width,h=img.height,s=Math.min(1,1280/Math.max(w,h)),c=document.createElement("canvas");c.width=Math.round(w*s);c.height=Math.round(h*s);
+  c.getContext("2d").drawImage(img,0,0,c.width,c.height);return c.toDataURL("image/jpeg",0.75)}
+$("pic").onchange=async()=>{const f=$("pic").files&&$("pic").files[0];if(!f)return;$("msg").textContent="";
+  try{photo=await shrink(f);$("prev").src=photo;$("prev").hidden=false}catch(e){photo=null;$("prev").hidden=true;$("msg").className="msg err";$("msg").textContent=t("errPhoto")}draw()};
+const api=cfg.url?cfg.url+"/functions/v1/notify":"";
+$("f").onsubmit=async e=>{e.preventDefault();const m=$("msg"),unit=$("unit").value.toUpperCase().replace(/\s+/g,"");m.className="msg err";
+  if(!/^[0-9A-Z-]{1,6}$/.test(unit)){m.textContent=t("errUnit");$("unit").focus();return}
+  if(!photo){m.textContent=t("errPhoto");return}
+  $("send").disabled=true;m.className="msg";m.textContent=t("sending");
+  try{const r=await fetch(api,{method:"POST",headers:{"Content-Type":"application/json",apikey:cfg.key},body:JSON.stringify({kind:"courier",code,unit,carrier,spot,photo})});
+    const j=await r.json().catch(()=>({}));
+    if(r.ok&&j.ok){lastUnit=unit;$("form").hidden=true;$("ok").hidden=false;draw();window.scrollTo(0,0);return}
+    m.className="msg err";m.textContent=r.status===429?t("errLimit"):j.error==="unit"?t("errUnit"):j.error==="photo"?t("errPhoto"):r.status===404?t("badH"):t("errNet")}
+  catch(x){m.className="msg err";m.textContent=t("errNet")}
+  finally{$("send").disabled=false}};
+$("again").onclick=()=>{photo=null;lastUnit="";$("pic").value="";$("prev").hidden=true;$("unit").value="";$("msg").textContent="";spot="shelf";carrier="other";$("ok").hidden=true;$("form").hidden=false;draw();$("unit").focus()};
+draw();
+if(!code||!api){$("form").hidden=true;$("bad").hidden=false}
+else fetch(api+"?courier="+encodeURIComponent(code),{headers:{apikey:cfg.key}}).then(r=>r.ok?r.json():Promise.reject(r.status)).then(j=>{$("bname").textContent=j.building||""}).catch(s=>{if(s===404){$("form").hidden=true;$("bad").hidden=false}});
+}
+</script>
+</body>
+</html>

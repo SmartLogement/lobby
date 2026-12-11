@@ -7,6 +7,8 @@
 //               management and the concierge, when a tenant posted it
 //   repair   -> management and the concierge for a new request; the unit when its status changes
 //   entry    -> the unit for a new entry notice; management and the concierge for the unit's answer
+//   courier  -> no sign-in: a delivery person scanned the lobby poster; logs the package with its photo
+//               and notifies that unit (limited per phone, per unit and per building)
 //   due      -> once a day, called by the database: jobs that are due, to management and the concierge;
 //               also forgets the phones of people who were removed
 // Notification keys: the VAPID_PUBLIC_KEY and VAPID_PRIVATE_JWK secrets if they're set; otherwise the
@@ -106,6 +108,15 @@ const when = (a: string, b?: string | null) => {
   const s = new Date(a).toLocaleString("en-CA", o);
   return b ? `${s} – ${new Date(b).toLocaleTimeString("en-CA", { timeZone: "America/Toronto", hour: "numeric", minute: "2-digit" })}` : s;
 };
+const PLACE: Record<string, string> = {
+  washer1: "Washer 1 · Laveuse 1", washer2: "Washer 2 · Laveuse 2", dryer1: "Dryer 1 · Sécheuse 1", dryer2: "Dryer 2 · Sécheuse 2",
+  laundry: "Laundry room · Salle de lavage",
+};
+const SPOT: Record<string, string> = {
+  shelf: "in the lobby · dans le hall", desk: "at the concierge desk · au bureau du concierge",
+  mailroom: "in the mailroom · à la salle du courrier", door: "at your door · à votre porte",
+};
+const CARRIERS = new Set(["canadapost", "purolator", "ups", "fedex", "amazon", "intelcom", "dhl", "other"]);
 const REPAIR: Record<string, string> = {
   received: "Repair request received · Demande de réparation reçue",
   scheduled: "Repair scheduled · Réparation prévue",
@@ -159,6 +170,7 @@ async function runDue() {
     });
     await rest(`jobs?id=in.(${list.map((j) => q(j.id)).join(",")})`, { method: "PATCH", body: JSON.stringify({ reminded_on: today }) });
   }
+  await rest(`courier_hits?at=lt.${new Date(Date.now() - 3 * 864e5).toISOString()}`, { method: "DELETE" });
   return json({ jobs: jobs.length, sent, cleaned: await cleanSubs() });
 }
 
@@ -173,15 +185,72 @@ async function cleanSubs() {
   return gone.length;
 }
 
+// A delivery person (no account) left a package. Everything is checked here, with the server key:
+// the building's courier code, the unit's format, a real photo, and how often this phone has sent.
+// The answer is the same whether or not anyone in that unit uses the app, so the page reveals nothing.
+const LIMITS = { phoneHour: 8, phoneDay: 30, unitHour: 4, buildingHour: 60 };
+async function count(path: string) {
+  const r = await rest(path + "&select=id", { method: "HEAD", headers: { Prefer: "count=exact" } });
+  return Number((r.headers.get("content-range") ?? "*/0").split("/")[1]) || 0;
+}
+const unb64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+function photoType(b: Uint8Array) {
+  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return ["image/jpeg", "jpg"];
+  if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return ["image/png", "png"];
+  if (String.fromCharCode(...b.slice(0, 4)) === "RIFF" && String.fromCharCode(...b.slice(8, 12)) === "WEBP") return ["image/webp", "webp"];
+  return null;
+}
+async function courierBuilding(code: string) {
+  if (!/^[A-Z0-9]{4,12}$/.test(code)) return null;
+  return ((await (await rest(`buildings?courier_code=eq.${q(code)}&select=id,name`)).json()) as { id: string; name: string }[])?.[0] ?? null;
+}
+async function courier(req: Request, body: Record<string, unknown>) {
+  const bld = await courierBuilding(String(body.code ?? "").toUpperCase().trim());
+  if (!bld) return json({ error: "code" }, 404);
+  const unit = String(body.unit ?? "").toUpperCase().replace(/\s+/g, "");
+  if (!/^[0-9A-Z-]{1,6}$/.test(unit)) return json({ error: "unit" }, 400);
+  const carrier = CARRIERS.has(String(body.carrier)) ? String(body.carrier) : "other";
+  const spot = String(body.spot) in SPOT ? String(body.spot) : "shelf";
+  const mt = /^data:image\/(?:jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(String(body.photo ?? ""));
+  if (!mt || mt[1].length > 4_200_000) return json({ error: "photo" }, 400);
+  const bytes = unb64(mt[1]), kind = photoType(bytes);
+  if (!kind || bytes.length < 1500) return json({ error: "photo" }, 400);
+  const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || req.headers.get("cf-connecting-ip") || "unknown";
+  const ipHash = b64u(await crypto.subtle.digest("SHA-256", enc.encode(SECRET.slice(-16) + "|" + ip))).slice(0, 32);
+  const hour = new Date(Date.now() - 3600e3).toISOString(), day = new Date(Date.now() - 864e5).toISOString();
+  const B = `building_id=eq.${q(bld.id)}`;
+  const [ph, pd, uh, bh] = await Promise.all([
+    count(`courier_hits?ip_hash=eq.${ipHash}&at=gt.${hour}`), count(`courier_hits?ip_hash=eq.${ipHash}&at=gt.${day}`),
+    count(`courier_hits?${B}&unit=eq.${q(unit)}&at=gt.${hour}`), count(`courier_hits?${B}&at=gt.${hour}`)]);
+  if (ph >= LIMITS.phoneHour || pd >= LIMITS.phoneDay || uh >= LIMITS.unitHour || bh >= LIMITS.buildingHour) return json({ error: "limit" }, 429);
+  await rest("courier_hits", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ building_id: bld.id, unit, ip_hash: ipHash }) });
+  const path = `${bld.id}/${unit}/courier-${crypto.randomUUID()}.${kind[1]}`;
+  const sh: Record<string, string> = { apikey: SECRET, "Content-Type": kind[0], "x-upsert": "false" };
+  if (SECRET.split(".").length === 3) sh.Authorization = "Bearer " + SECRET;
+  const up = await fetch(`${URL_}/storage/v1/object/repair-photos/${path}`, { method: "POST", headers: sh, body: bytes });
+  if (!up.ok) { console.log("courier photo failed", up.status, await up.text()); return json({ error: "photo upload" }, 502); }
+  const ins = await rest("packages", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ building_id: bld.id, unit, carrier, size: "medium", spot, photo_path: path, source: "courier" }) });
+  if (!ins.ok) { console.log("courier package failed", ins.status, await ins.text()); return json({ error: "save" }, 500); }
+  const ids = await people(`${B}&unit=eq.${q(unit)}`);
+  const sent = await sendTo(ids, { title: "Package delivered · Colis livré", body: `A delivery person left a package ${SPOT[spot].split(" · ")[0]}. · Un livreur a laissé un colis ${SPOT[spot].split(" · ")[1]}.`, url: APP });
+  console.log("courier", unit, "phones", sent);
+  return json({ ok: true });
+}
+
 export async function handler(req: Request) {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   // The app asks for the public half of the notification keys with a GET.
+  if (req.method === "GET" && new URL(req.url).searchParams.get("courier")) {
+    const bld = await courierBuilding(String(new URL(req.url).searchParams.get("courier")).toUpperCase());
+    return bld ? json({ building: bld.name }) : json({ error: "code" }, 404);
+  }
   if (req.method === "GET") { try { return json({ vapid: (await vapidKeys()).pub }); } catch (e) { console.log("keys error", String(e)); return json({ vapid: null }); } }
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
-  let body: { kind?: string; id?: string };
+  let body: { kind?: string; id?: string; [k: string]: unknown };
   try { body = await req.json(); } catch { return json({ error: "bad request" }, 400); }
   try {
     if (body.kind === "due") return await runDue();
+    if (body.kind === "courier") return await courier(req, body);
     const auth = req.headers.get("Authorization") ?? "";
     const who = await fetch(`${URL_}/auth/v1/user`, { headers: { apikey: PUBLISHABLE, Authorization: auth } });
     if (!who.ok) return json({ error: "sign in first" }, 401);
@@ -213,13 +282,17 @@ export async function handler(req: Request) {
         : { title: "New notice · Nouvel avis", body: row.title, url: APP + "#noticeboard" };
     } else if (body.kind === "repair") {
       if (!mine(row.updated_by, row.updated_at)) return json({ error: "not yours" }, 403);
-      if (row.status === "new") {
+      const where = row.place && row.place !== "unit" ? PLACE[row.place] : "";
+      if (row.status === "new" && where) {
+        ids = await people(`${b}&${STAFF}`, uid);
+        m = { title: "Laundry problem · Problème à la buanderie", body: `${where}: ${row.title} (unit ${row.unit} · logement ${row.unit})`, url: APP + "#laundry" };
+      } else if (row.status === "new") {
         ids = await people(`${b}&${STAFF}`, uid);
         m = { title: "New repair request · Nouvelle demande de réparation", body: `Unit ${row.unit} · Logement ${row.unit}: ${row.title}`, url: APP + "#repairs" };
       } else {
         ids = await people(unit, uid);
         const extra = [row.status === "scheduled" ? row.scheduled_for : null, row.staff_note].filter(Boolean).join(" · ");
-        m = { title: REPAIR[row.status] ?? "Repair update · Mise à jour de la réparation", body: row.title + (extra ? ` · ${extra}` : ""), url: APP + "#repairs" };
+        m = { title: REPAIR[row.status] ?? "Repair update · Mise à jour de la réparation", body: (where ? where + ": " : "") + row.title + (extra ? ` · ${extra}` : ""), url: APP + (where ? "#laundry" : "#repairs") };
       }
     } else {
       if (row.answered_by && mine(row.answered_by, row.answered_at)) {

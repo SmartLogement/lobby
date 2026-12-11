@@ -193,7 +193,7 @@ function myAlerts(){const out=[];if(me.role==="tenant")for(const[id,p]of data.pa
   for(const n of data.notices.values())if(ms(n.posted_at)>seen.nb&&n.posted_by!==uid)out.push({at:ms(n.posted_at),txt:t("alertNb",{x:n.title})});
   if(!isStaff())for(const x of data.messages.values())if(ms(x.sent_at)>seen.msg&&x.sent_by!==uid)out.push({at:ms(x.sent_at),txt:t("alertMsg",{x:x.title})});moreAlerts(out);return out.sort((a,b)=>b.at-a.at)}
 const shown=new Set();
-function parcelCard(id,p){const isNew=!shown.has(id);shown.add(id);return`<article class="parcel${isNew?" new":""}"><div class="label"><b>${esc(cname(p.carrier))}</b><span>${esc(t(p.size))}${p.name_on_label?" · "+esc(p.name_on_label):""}</span></div><div class="meta"><strong>${esc(spotT(p.spot))}</strong>${me.role!=="tenant"?" · "+esc(t("unitN",{u:p.unit})):""}<br>${esc(ago(p.logged_at))} · ${esc(t("by",{w:who(p.logged_by)}))}${p.note?"<br>"+esc(p.note):""}${isStaff()||p.logged_by===uid?` <button class="linkbtn" type="button" data-delpk="${esc(id)}">${esc(t("delPk"))}</button>`:""}</div><button class="btn" type="button" data-pick="${esc(id)}">${esc(me.role==="tenant"?t("markPicked"):t("markPickedOther"))}</button></article>`}
+function parcelCard(id,p){const isNew=!shown.has(id);shown.add(id);return`<article class="parcel${isNew?" new":""}"><div class="label"><b>${esc(cname(p.carrier))}</b><span>${esc(t(p.size))}${p.name_on_label?" · "+esc(p.name_on_label):""}</span></div><div class="meta"><strong>${esc(spotT(p.spot))}</strong>${me.role!=="tenant"?" · "+esc(t("unitN",{u:p.unit})):""}<br>${esc(ago(p.logged_at))} · ${esc(t("by",{w:pkWho(p)}))}${p.note?"<br>"+esc(p.note):""}${p.photo_path?`<br><img class="rpimg pkimg" data-photo="${esc(p.photo_path)}" alt="${esc(t("pkPhoto"))}">`:""}${isStaff()||p.logged_by===uid?` <button class="linkbtn" type="button" data-delpk="${esc(id)}">${esc(t("delPk"))}</button>`:""}</div><button class="btn" type="button" data-pick="${esc(id)}">${esc(me.role==="tenant"?t("markPicked"):t("markPickedOther"))}</button></article>`}
 /* ---------- sounds ---------- */
 const bootAt=Date.now();let lastChime=0,actx=null;
 const soundOn=()=>ls.get("sl.sound",true)!==false;
@@ -212,8 +212,9 @@ function render(){
   const mine=me.role==="tenant"?waiting.filter(([,p])=>p.unit===me.unit):waiting.slice(0,4);
   $("forYouH").textContent=me.role==="tenant"?t("forYou",{u:me.unit}):t("forStaff");
   $("mine").innerHTML=mine.length?mine.map(([id,p])=>parcelCard(id,p)).join(""):`<p class="empty">${esc(me.role==="tenant"?t("noneForYou",{u:me.unit}):t("noneLobby"))}</p>`;
+  $("mine").querySelectorAll("img[data-photo]").forEach(img=>photoUrl(img.dataset.photo,img));
   const q=normUnit($("find").value),lob=waiting.filter(([,p])=>!q||p.unit.startsWith(q)).sort((a,b)=>a[1].unit.localeCompare(b[1].unit,undefined,{numeric:true}));
-  $("lobby").innerHTML=lob.length?lob.map(([id,p])=>{const can=isStaff()||p.unit===me.unit;return`<li><span class="unit">${esc(p.unit)}</span><div><strong>${esc(cname(p.carrier))}</strong>, ${esc(t(p.size).toLowerCase())}<div class="sub">${esc(spotT(p.spot))} · ${esc(ago(p.logged_at))} · ${esc(t("by",{w:who(p.logged_by)}))}${isStaff()||p.logged_by===uid?` · <button class="linkbtn" type="button" data-delpk="${esc(id)}">${esc(t("delPk"))}</button>`:""}</div></div>${can?`<button class="btn ghost" type="button" data-pick="${esc(id)}">${esc(t("markPickedOther"))}</button>`:"<span></span>"}</li>`}).join(""):`<li class="sub" style="display:block">${esc(t(q?"noMatch":"noneLobby"))}</li>`;
+  $("lobby").innerHTML=lob.length?lob.map(([id,p])=>{const can=isStaff()||p.unit===me.unit;return`<li><span class="unit">${esc(p.unit)}</span><div><strong>${esc(cname(p.carrier))}</strong>, ${esc(t(p.size).toLowerCase())}<div class="sub">${esc(spotT(p.spot))} · ${esc(ago(p.logged_at))} · ${esc(t("by",{w:pkWho(p)}))}${isStaff()||p.logged_by===uid?` · <button class="linkbtn" type="button" data-delpk="${esc(id)}">${esc(t("delPk"))}</button>`:""}</div></div>${can?`<button class="btn ghost" type="button" data-pick="${esc(id)}">${esc(t("markPickedOther"))}</button>`:"<span></span>"}</li>`}).join(""):`<li class="sub" style="display:block">${esc(t(q?"noMatch":"noneLobby"))}</li>`;
   const week=Date.now()-7*864e5,done=[...data.packages].filter(([,p])=>p.picked_up_at&&ms(p.picked_up_at)>week).sort((a,b)=>ms(b[1].picked_up_at)-ms(a[1].picked_up_at));
   $("done").innerHTML=done.length?done.map(([,p])=>`<li><span class="unit">${esc(p.unit)}</span><div><strong>${esc(cname(p.carrier))}</strong><div class="sub">${esc(t("pickedBy",{t:ago(p.picked_up_at)}))}</div></div><span></span></li>`).join(""):`<li class="sub" style="display:block">${esc(t("noneDone"))}</li>`;
   $("pkHint").hidden=isStaff();
@@ -238,17 +239,18 @@ function render(){
     $("msgList").innerHTML=list.length?list.map(card).join(""):`<p class="empty">${esc(t(isStaff()?"noSent":"noMsgs"))}</p>`;
     $("msgForm").hidden=!isStaff();
     const unread=list.filter(x=>x.sent_by!==uid&&!isStaff()&&ms(x.sent_at)>seen.msg).length;$("cntMsg").textContent=unread?"("+unread+")":""}
-  moreRender();
+  moreRender();ldRender();
   const al=myAlerts();$("badge").hidden=!al.length;$("badge").textContent=al.length;chimeCheck(al);
   if(!$("bellSheet").hidden)$("alertList").innerHTML=al.length?al.map(a=>`<li>${esc(a.txt)}</li>`).join(""):`<li class="sub">${esc(t("noAlerts"))}</li>`;
 }
 function fillSelects(){const opt=(el,arr)=>{const v=el.value;el.innerHTML=arr.map(x=>`<option value="${x}">${esc(el.id==="pkSpot"?spotT(x):t(x))}</option>`).join("");if(v)el.value=v};opt($("pkSize"),SIZES);opt($("pkSpot"),SPOTS);opt($("nbCat"),CATS);if(!$("pkSize").value)$("pkSize").value="medium";
   $("pkCarrier").innerHTML=CARRIERS.map(c=>`<button type="button" data-car="${c}" aria-pressed="${c===carrier}">${esc(cname(c))}</button>`).join("");fillMore()}
-function route(){const h=location.hash,st=me&&isStaff(),v=h==="#noticeboard"?"vNb":h==="#messages"&&msgsReady?"vMsg":(h==="#members"&&me&&me.role==="mgmt")?"vMb":h==="#repairs"&&more.ready.rp?"vRp":h==="#jobs"&&more.ready.jobs&&st?"vJobs":h==="#info"&&more.ready.info?"vInfo":"vPk";
-  ["vPk","vNb","vMsg","vMb","vRp","vJobs","vInfo"].forEach(x=>$(x).hidden=x!==v);
-  [["tabPk","vPk"],["tabNb","vNb"],["tabMsg","vMsg"],["tabMb","vMb"],["tabRp","vRp"],["tabJobs","vJobs"],["tabInfo","vInfo"]].forEach(([a,b])=>$(a).setAttribute("aria-current",v===b?"page":"false"));
+function route(){const h=location.hash,st=me&&isStaff(),v=h==="#noticeboard"?"vNb":h==="#messages"&&msgsReady?"vMsg":(h==="#members"&&me&&me.role==="mgmt")?"vMb":h==="#repairs"&&more.ready.rp?"vRp":h==="#laundry"&&more.ready.ld?"vLd":h==="#jobs"&&more.ready.jobs&&st?"vJobs":h==="#info"&&more.ready.info?"vInfo":"vPk";
+  ["vPk","vNb","vMsg","vMb","vRp","vLd","vJobs","vInfo"].forEach(x=>$(x).hidden=x!==v);
+  [["tabPk","vPk"],["tabNb","vNb"],["tabMsg","vMsg"],["tabMb","vMb"],["tabRp","vRp"],["tabLd","vLd"],["tabJobs","vJobs"],["tabInfo","vInfo"]].forEach(([a,b])=>$(a).setAttribute("aria-current",v===b?"page":"false"));
   if(v==="vMsg"&&me&&!isStaff()&&loaded){seen.msg=Date.now();seen.en=Date.now();ls.set("lobby.seen."+uid,seen);setTimeout(render,0)}
-  if(v==="vRp"&&me&&loaded){seen.rp=Date.now();ls.set("lobby.seen."+uid,seen);setTimeout(render,0)}}
+  if(v==="vRp"&&me&&loaded){seen.rp=Date.now();ls.set("lobby.seen."+uid,seen);setTimeout(render,0)}
+  if(v==="vLd"&&me&&loaded)ldSoon(0)}
 window.addEventListener("hashchange",route);
 
 const flipLang=()=>{lang=lang==="fr"?"en":"fr";ls.set("lobby.lang",lang);texts();if(loaded){fillSelects();render()}};
@@ -326,11 +328,12 @@ async function moreLoad(bid){
   for(const n of data.notices.values())if(n.urgent)more.urgSeen.add(n.id);
   if(seen.rp==null||seen.en==null){if(seen.rp==null)seen.rp=Date.now();if(seen.en==null)seen.en=Date.now();ls.set("lobby.seen."+uid,seen)}
   if(more.info&&me.role==="mgmt"){$("infoEn").value=more.info.body_en;$("infoFr").value=more.info.body_fr}
+  await ldLoad(bid);
 }
 function moreRealtime(ch,bid){
   const f="building_id=eq."+bid;
   const up=(map,col,ts)=>pl=>{if(pl.eventType==="DELETE")map.delete(pl.old.id);else{map.set(pl.new.id,pl.new)}render()};
-  if(more.ready.rp)ch.on("postgres_changes",{event:"*",schema:"public",table:"repairs",filter:f},up(more.repairs));
+  if(more.ready.rp)ch.on("postgres_changes",{event:"*",schema:"public",table:"repairs",filter:f},pl=>{up(more.repairs)(pl);ldSoon()});
   if(more.ready.en)ch.on("postgres_changes",{event:"*",schema:"public",table:"entry_notices",filter:f},up(more.entries));
   if(more.ready.jobs)ch.on("postgres_changes",{event:"*",schema:"public",table:"jobs",filter:f},up(more.jobs));
   if(more.ready.info)ch.on("postgres_changes",{event:"*",schema:"public",table:"building_info",filter:f},pl=>{if(pl.eventType!=="DELETE"){more.info=pl.new;if(me.role==="mgmt"&&document.activeElement!==$("infoEn")&&document.activeElement!==$("infoFr")){$("infoEn").value=pl.new.body_en;$("infoFr").value=pl.new.body_fr}}render()});
@@ -343,7 +346,7 @@ const tonly=x=>new Date(x).toLocaleTimeString(loc(),{hour:"numeric",minute:"2-di
 const enWhen=e=>tfmt(e.starts_at)+(e.ends_at?" – "+tonly(e.ends_at):"");
 function moreAlerts(out){
   if(more.ready.rp)for(const r of more.repairs.values()){const at=ms(r.updated_at);if(at<=seen.rp||r.updated_by===uid)continue;
-    if(isStaff()&&r.status==="new")out.push({at,txt:t("alertRpNew",{u:r.unit,x:r.title})});
+    if(isStaff()&&r.status==="new")out.push({at,txt:t("alertRpNew",{u:r.unit,x:(r.place&&r.place!=="unit"?t("pl_"+r.place)+": ":"")+r.title})});
     else if(!isStaff()&&r.unit===me.unit&&r.status!=="new")out.push({at,txt:t("alertRp",{x:r.title,s:t("st_"+r.status).toLowerCase()})})}
   if(more.ready.en)for(const e of more.entries.values()){
     if(!isStaff()&&e.unit===me.unit&&ms(e.sent_at)>seen.en)out.push({at:ms(e.sent_at),txt:t("alertEn",{x:enWhen(e)})});
@@ -361,6 +364,10 @@ function infoHtml(txt){
 function photoUrl(path,img){
   const c=more.photos.get(path);if(c&&c.until>Date.now()){img.src=c.url;return}
   sb.storage.from("repair-photos").createSignedUrl(path,3600).then(r=>{if(r&&r.data&&r.data.signedUrl){more.photos.set(path,{url:r.data.signedUrl,until:Date.now()+3e6});img.src=r.data.signedUrl}}).catch(()=>{})}
+function rpCard(r,staff){
+        const ctl=staff?`<div class="rpctl"><label>${esc(t("statusL"))}<select data-rpf="status">${["new","received","scheduled","fixed","cancelled"].map(s=>`<option value="${s}"${s===r.status?" selected":""}>${esc(t("st_"+s))}</option>`).join("")}</select></label><label>${esc(t("rpWhen"))}<input data-rpf="when" maxlength="120" value="${esc(r.scheduled_for||"")}"></label><label>${esc(t("rpNoteU"))}<input data-rpf="note" maxlength="1000" value="${esc(r.staff_note||"")}"></label><button class="btn" type="button" data-rpsave="${esc(r.id)}">${esc(t("rpSave"))}</button></div>`:"";
+        return`<article class="slip rp st-${esc(r.status)}">${staff?`<span class="tag">${esc(t("unitN",{u:r.unit}))}</span>`:""}${r.place&&r.place!=="unit"?`<span class="tag">${esc(t("ldTag",{x:t("pl_"+r.place)}))}</span>`:""}<span class="tag stat">${esc(t("st_"+r.status))}</span><h3>${esc(r.title)}</h3>${r.details?`<p>${esc(r.details)}</p>`:""}${r.photo_path?`<img class="rpimg" data-photo="${esc(r.photo_path)}" alt="${esc(t("rpPhoto"))}">`:""}${r.scheduled_for?`<p class="dates">${esc(t("rpWhen"))}: ${esc(r.scheduled_for)}</p>`:""}${r.staff_note&&!staff?`<p>${esc(r.staff_note)}</p>`:""}<div class="foot"><span class="sub">${esc(t("rpBy",{w:who(r.reported_by)}))} · ${esc(ago(r.created_at))}</span>${me.role==="mgmt"?`<button class="linkbtn" type="button" data-rpdel="${esc(r.id)}">${esc(t("remove"))}</button>`:""}</div>${ctl}</article>`
+}
 function moreRender(){
   const staff=isStaff(),td=todayD();
   $("tabRp").hidden=!more.ready.rp;$("tabInfo").hidden=!more.ready.info;$("tabJobs").hidden=!(more.ready.jobs&&staff);
@@ -379,9 +386,7 @@ function moreRender(){
     $("cntRp").textContent=open.length?"("+open.length+")":"";
     $("rpUnitWrap").hidden=!staff;
     if(!busyIn("rpList")){
-      $("rpList").innerHTML=list.length?list.map(r=>{
-        const ctl=staff?`<div class="rpctl"><label>${esc(t("statusL"))}<select data-rpf="status">${["new","received","scheduled","fixed","cancelled"].map(s=>`<option value="${s}"${s===r.status?" selected":""}>${esc(t("st_"+s))}</option>`).join("")}</select></label><label>${esc(t("rpWhen"))}<input data-rpf="when" maxlength="120" value="${esc(r.scheduled_for||"")}"></label><label>${esc(t("rpNoteU"))}<input data-rpf="note" maxlength="1000" value="${esc(r.staff_note||"")}"></label><button class="btn" type="button" data-rpsave="${esc(r.id)}">${esc(t("rpSave"))}</button></div>`:"";
-        return`<article class="slip rp st-${esc(r.status)}">${staff?`<span class="tag">${esc(t("unitN",{u:r.unit}))}</span>`:""}<span class="tag stat">${esc(t("st_"+r.status))}</span><h3>${esc(r.title)}</h3>${r.details?`<p>${esc(r.details)}</p>`:""}${r.photo_path?`<img class="rpimg" data-photo="${esc(r.photo_path)}" alt="${esc(t("rpPhoto"))}">`:""}${r.scheduled_for?`<p class="dates">${esc(t("rpWhen"))}: ${esc(r.scheduled_for)}</p>`:""}${r.staff_note&&!staff?`<p>${esc(r.staff_note)}</p>`:""}<div class="foot"><span class="sub">${esc(t("rpBy",{w:who(r.reported_by)}))} · ${esc(ago(r.created_at))}</span>${me.role==="mgmt"?`<button class="linkbtn" type="button" data-rpdel="${esc(r.id)}">${esc(t("remove"))}</button>`:""}</div>${ctl}</article>`}).join(""):`<p class="empty">${esc(t("rpNone"))}</p>`;
+      $("rpList").innerHTML=list.length?list.map(r=>rpCard(r,staff)).join(""):`<p class="empty">${esc(t("rpNone"))}</p>`;
       $("rpList").querySelectorAll("img[data-photo]").forEach(img=>photoUrl(img.dataset.photo,img))}
   }
   // entry notices, inside Messages
@@ -469,6 +474,55 @@ document.addEventListener("click",async e=>{const el=e.target.closest("[data-urg
   if(d.jobdone){el.disabled=true;const r=await sb.rpc("job_done",{job:d.jobdone});el.disabled=false;if(ok(r)){const x=await sb.from("jobs").select("*").eq("id",d.jobdone).single();if(!x.error&&x.data)more.jobs.set(d.jobdone,x.data);render();toast(t("jobMarked"))}return}
   if(d.jobdel){if(!confirm(t("jobDelQ")))return;const r=await sb.from("jobs").delete().eq("id",d.jobdel);if(ok(r)){more.jobs.delete(d.jobdel);render();toast(t("jobRemoved"))}return}
 });
+
+/* ---------- phase 3: laundry room reports, packages left by couriers ---------- */
+// Turns on by itself once database update 6 has run; until then the Laundry tab stays hidden.
+const PLACES=["washer1","washer2","dryer1","dryer2","laundry"];
+Object.assign(T.en,{tabLd:"Laundry",ldH:"Laundry room",ldNote:"Check the machines before you go down. Tap a machine to report a problem with it.",ldOk:"Working",ldOut:"Reported out of order",ldRoomOk:"No problems reported",ldOpenH:"Open laundry reports",ldNone:"No open laundry reports.",ldNew:"Report a laundry problem",ldFormNote:"Management and the concierge get a notification. You get one each time the status changes.",ldWhich:"Where is the problem?",ldWhat:"What's wrong?",ldWhatPh:"For example: it won't start, or water on the floor",ldSend:"Send the report",ldSent:"Sent. Management and the concierge are notified.",ldStaffNote:"You can update these here or in Repairs.",ldTag:"Laundry: {x}",ldMore:"+{n} more",ldErr:"Say what's wrong.",
+  pl_washer1:"Washer 1",pl_washer2:"Washer 2",pl_dryer1:"Dryer 1",pl_dryer2:"Dryer 2",pl_laundry:"The room or something else",plRoom:"Laundry room",courier:"The delivery person",pkPhoto:"Photo of the package"});
+Object.assign(T.fr,{tabLd:"Buanderie",ldH:"Salle de lavage",ldNote:"Vérifiez les machines avant de descendre. Touchez une machine pour signaler un problème.",ldOk:"Fonctionne",ldOut:"Signalée en panne",ldRoomOk:"Aucun problème signalé",ldOpenH:"Signalements en cours",ldNone:"Aucun signalement en cours.",ldNew:"Signaler un problème à la buanderie",ldFormNote:"La gestion et le concierge reçoivent une notification. Vous en recevez une à chaque changement.",ldWhich:"Où est le problème?",ldWhat:"Quel est le problème?",ldWhatPh:"Par exemple : elle ne démarre pas, ou de l'eau sur le plancher",ldSend:"Envoyer le signalement",ldSent:"Envoyé. La gestion et le concierge sont avisés.",ldStaffNote:"Vous pouvez les mettre à jour ici ou dans Réparations.",ldTag:"Buanderie : {x}",ldMore:"+{n} autre(s)",ldErr:"Dites quel est le problème.",
+  pl_washer1:"Laveuse 1",pl_washer2:"Laveuse 2",pl_dryer1:"Sécheuse 1",pl_dryer2:"Sécheuse 2",pl_laundry:"La salle ou autre chose",plRoom:"Salle de lavage",courier:"Le livreur",pkPhoto:"Photo du colis"});
+function pkWho(p){return p.source==="courier"?t("courier"):who(p.logged_by)}
+let ldRows=[],ldTimer=null;
+async function ldLoad(bid){
+  const r=await sb.rpc("laundry_status",{b:bid});
+  more.ready.ld=!r.error;ldRows=r.data||[];
+  if(r.error&&!/laundry_status|schema cache|does not exist/i.test(r.error.message||""))console.warn("laundry",r.error);
+}
+function ldSoon(wait){clearTimeout(ldTimer);ldTimer=setTimeout(async()=>{if(!me||!loaded)return;try{await ldLoad(me.building_id);render()}catch(e){console.warn(e)}},wait==null?1500:wait)}
+setInterval(()=>{if(me&&loaded&&!$("vLd").hidden&&!document.hidden)ldSoon(0)},60000);
+function ldOpen(){
+  if(isStaff())return[...more.repairs.values()].filter(r=>r.place&&r.place!=="unit"&&RP_OPEN.includes(r.status)).sort((a,b)=>ms(b.created_at)-ms(a.created_at));
+  return ldRows.filter(r=>RP_OPEN.includes(r.status));
+}
+function ldRender(){
+  const ready=!!more.ready.ld;$("tabLd").hidden=!ready;if(!ready||!me)return;
+  const staff=isStaff(),open=ldOpen();
+  $("cntLd").textContent=open.length?"("+open.length+")":"";
+  const sel=$("ldPlace"),v=sel.value;sel.innerHTML=PLACES.map(x=>`<option value="${x}">${esc(t("pl_"+x))}</option>`).join("");sel.value=v||"washer1";
+  $("ldStaffNote").hidden=!staff;
+  if(!busyIn("ldMachines"))$("ldMachines").innerHTML=PLACES.map(x=>{
+    const rs=open.filter(r=>r.place===x),r=rs[0],name=x==="laundry"?t("plRoom"):t("pl_"+x);
+    const state=r?`<span class="st">${esc(x==="laundry"?t("st_"+r.status):t("ldOut"))}</span><small>${esc(r.title)} · ${esc(ago(r.created_at))}${rs.length>1?" · "+esc(t("ldMore",{n:rs.length-1})):""}</small>`:`<span class="st">${esc(x==="laundry"?t("ldRoomOk"):t("ldOk"))}</span>`;
+    return`<button type="button" class="mach ${r?"out":"ok"}${x==="laundry"?" room":""}" data-ldpick="${x}"><b>${esc(name)}</b>${state}</button>`}).join("");
+  if(!busyIn("ldList")){
+    $("ldList").innerHTML=open.length?open.map(r=>staff?rpCard(r,true):`<article class="slip rp st-${esc(r.status)}"><span class="tag">${esc(t("pl_"+r.place))}</span><span class="tag stat">${esc(t("st_"+r.status))}</span><h3>${esc(r.title)}</h3><div class="foot"><span class="sub">${esc(ago(r.created_at))}</span></div></article>`).join(""):`<p class="empty">${esc(t("ldNone"))}</p>`;
+    $("ldList").querySelectorAll("img[data-photo]").forEach(img=>photoUrl(img.dataset.photo,img))}
+}
+$("ldMachines").addEventListener("click",e=>{const b=e.target.closest("[data-ldpick]");if(!b)return;$("ldPlace").value=b.dataset.ldpick;$("ldForm").scrollIntoView({behavior:"smooth",block:"start"});setTimeout(()=>$("ldTitle").focus({preventScroll:true}),350)});
+$("ldForm").addEventListener("submit",async e=>{e.preventDefault();const m=$("ldMsg"),ti=$("ldTitle").value.trim(),place=$("ldPlace").value,u=me.unit;m.className="msg err";
+  if(!PLACES.includes(place)){$("ldPlace").focus();return}if(!ti){m.textContent=t("ldErr");$("ldTitle").focus();return}
+  const btn=e.submitter||$("ldForm").querySelector("button[type=submit]");btn.disabled=true;m.className="msg";m.textContent=t("loading");
+  try{let photo=null;const f=$("ldPhoto").files&&$("ldPhoto").files[0];
+    if(f){const blob=await shrinkPhoto(f),type=blob.type&&/^image\/(jpeg|png|webp)$/.test(blob.type)?blob.type:"image/jpeg";
+      const path=me.building_id+"/"+u+"/"+(crypto.randomUUID?crypto.randomUUID():Date.now()+"-"+Math.random().toString(36).slice(2))+(type==="image/png"?".png":type==="image/webp"?".webp":".jpg");
+      const up=await sb.storage.from("repair-photos").upload(path,blob,{contentType:type,upsert:false});
+      if(up.error){console.error(up.error);m.className="msg err";m.textContent=t("rpPhotoFail")+det(up.error);return}photo=path}
+    const r=await sb.from("repairs").insert({building_id:me.building_id,unit:u,title:ti,place,details:$("ldDetails").value.trim()||null,photo_path:photo,reported_by:uid,updated_by:uid}).select().single();
+    if(!ok(r)){m.textContent="";return}
+    more.repairs.set(r.data.id,{status:"new",...r.data});ldRows.unshift({id:r.data.id,place,title:ti,status:"new",created_at:r.data.created_at,updated_at:r.data.updated_at});
+    notify("repair",r.data.id);render();m.className="msg";m.textContent=t("ldSent");["ldTitle","ldDetails","ldPhoto"].forEach(i=>$(i).value="")}
+  finally{btn.disabled=false}});
 
 sb.auth.onAuthStateChange((ev,session)=>{setTimeout(()=>afterAuth(session),0)});
 }

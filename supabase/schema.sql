@@ -525,3 +525,64 @@ create table if not exists push_keys (
 );
 alter table push_keys enable row level security;
 revoke all on push_keys from anon, authenticated;
+
+-- ===== Update 6 (laundry room reports, courier QR code) =====
+-- SmartLogement: laundry room reports. Safe to run more than once.
+-- A laundry report is a repair request with a place: washer1, washer2, dryer1, dryer2 or laundry (the room).
+alter table public.repairs add column if not exists place text not null default 'unit';
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'repairs_place_check') then
+    alter table public.repairs add constraint repairs_place_check
+      check (place in ('unit','washer1','washer2','dryer1','dryer2','laundry'));
+  end if;
+end $$;
+create index if not exists repairs_place on public.repairs (building_id, place) where place <> 'unit';
+
+-- Everyone in the building can see which machines are reported out of order.
+-- It shares only the machine, the problem, its status and when: never the unit or who reported it.
+create or replace function public.laundry_status(b uuid)
+returns table (id uuid, place text, title text, status text, created_at timestamptz, updated_at timestamptz)
+language sql stable security definer set search_path = '' as $$
+  select r.id, r.place, r.title, r.status, r.created_at, r.updated_at
+  from public.repairs r
+  where r.building_id = b and r.place <> 'unit'
+    and r.status in ('new','received','scheduled')
+    and public.my_role(b) is not null
+  order by r.created_at desc
+  limit 50
+$$;
+revoke execute on function public.laundry_status(uuid) from public, anon;
+grant execute on function public.laundry_status(uuid) to authenticated;
+
+
+-- SmartLogement: courier QR code. A delivery person scans the lobby poster, enters the unit and a photo,
+-- and the notify function logs the package and alerts that unit. Couriers never get table access:
+-- only the notify function (with the server key) writes, after its checks and limits.
+alter table public.packages add column if not exists photo_path text;
+alter table public.packages add column if not exists source text not null default 'app';
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'packages_source_check') then
+    alter table public.packages add constraint packages_source_check check (source in ('app','courier'));
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'packages_photo_check') then
+    alter table public.packages add constraint packages_photo_check check (char_length(photo_path) <= 300);
+  end if;
+end $$;
+
+alter table public.buildings add column if not exists courier_code text unique;
+update public.buildings set courier_code = 'YDYFSP' where join_code = 'BRTHNK' and courier_code is null;
+
+-- Each courier send is counted here, so one phone can't flood a unit. Private: no one reads it but the function.
+create table if not exists public.courier_hits (
+  id bigint generated always as identity primary key,
+  building_id uuid not null references public.buildings(id) on delete cascade,
+  unit text not null,
+  ip_hash text not null,
+  at timestamptz not null default now()
+);
+create index if not exists courier_hits_recent on public.courier_hits (building_id, at desc);
+alter table public.courier_hits enable row level security;
+revoke all on public.courier_hits from anon, authenticated;
+
+notify pgrst, 'reload schema';
+select 'Laundry and courier alerts are on' as result;
