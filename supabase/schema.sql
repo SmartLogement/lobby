@@ -503,8 +503,8 @@ do $$ begin
   create extension if not exists pg_cron;
   perform cron.schedule('sl-daily-reminders', '0 13 * * *',
     $c$select net.http_post(
-         url := 'https://irccnqwkgwtfwennnnjl.supabase.co/functions/v1/notify',
-         headers := '{"Content-Type":"application/json","apikey":"sb_publishable_XPLj9qACGrcV9Pj4nzkOmg_4ry3KBex"}'::jsonb,
+         url := 'https://upfqencpfdcxfjjhemmd.supabase.co/functions/v1/notify',
+         headers := '{"Content-Type":"application/json","apikey":"sb_publishable_yKJk2WmRvcvy0PEubEckrg_vF_GV3eQ"}'::jsonb,
          body := '{"kind":"due"}'::jsonb)$c$);
 exception when others then raise notice 'Daily reminders were not scheduled: %', sqlerrm;
 end $$;
@@ -515,3 +515,13 @@ do $$ begin
   revoke usage on schema net from anon, authenticated;
   revoke all on all tables in schema cron from anon, authenticated;
 exception when others then null; end $$;
+
+-- Notification keys, made once by the notify function itself. Only that function can read them.
+create table if not exists push_keys (
+  id int primary key check (id = 1),
+  pub text not null,
+  priv_jwk text not null,
+  created_at timestamptz not null default now()
+);
+alter table push_keys enable row level security;
+revoke all on push_keys from anon, authenticated;

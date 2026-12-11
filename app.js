@@ -153,7 +153,7 @@ async function refreshPush(){
   if(!vapid)pushState="hidden";
   else if(!pushCapable())pushState=isIOS()&&!standalone()?"ios":"no";
   else if(Notification.permission==="denied")pushState="blocked";
-  else{let sub=null;try{const reg=await navigator.serviceWorker.ready;sub=await reg.pushManager.getSubscription()}catch(e){}pushState=sub&&Notification.permission==="granted"?"on":"off"}
+  else{let sub=null;try{const reg=await navigator.serviceWorker.ready;sub=await reg.pushManager.getSubscription()}catch(e){}pushState=sub&&Notification.permission==="granted"&&pushCurrent(sub)?"on":"off"}
   renderPush();
 }
 function renderPush(){
@@ -163,13 +163,18 @@ function renderPush(){
   $("pushBanner").hidden=!(st==="off"||st==="ios")||ls.get("sl.pushLater."+uid,0)>Date.now()-7*864e5;
   $("bannerTxt").textContent=st==="ios"?t("pushIos"):t("pushBanner");$("bannerOn").hidden=st!=="off";$("bannerCode").hidden=st!=="ios";$("pushCode").hidden=st!=="ios";
 }
+// A phone's notification setting counts only if it was saved for this account with the current keys.
+const pushMark=()=>"sl.push."+uid;
+function sameKey(sub){try{const k=sub.options&&sub.options.applicationServerKey;if(!k)return null;const a=new Uint8Array(k),b=b64ToBytes(vapid);return a.length===b.length&&a.every((x,i)=>x===b[i])}catch(e){return null}}
+const pushCurrent=sub=>sameKey(sub)!==false&&ls.get(pushMark(),"")===vapid;
 const b64ToBytes=s=>{const p="=".repeat((4-s.length%4)%4),b=atob((s+p).replace(/-/g,"+").replace(/_/g,"/"));return Uint8Array.from(b,c=>c.charCodeAt(0))};
 async function enablePush(){
   try{const perm=await Notification.requestPermission();if(perm!=="granted"){await refreshPush();return}
     const reg=await navigator.serviceWorker.ready;let sub=await reg.pushManager.getSubscription();
+    if(sub&&sameKey(sub)!==true){try{await sub.unsubscribe()}catch(e){}sub=null}
     if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64ToBytes(vapid)});
     const j=sub.toJSON();const r=await sb.rpc("save_push",{ep:j.endpoint,key_p256dh:j.keys.p256dh,key_auth:j.keys.auth});
-    if(!ok(r))return;toast(t("pushDone"))}catch(e){console.error(e);toast(t("failed"))}
+    if(!ok(r))return;ls.set(pushMark(),vapid);toast(t("pushDone"))}catch(e){console.error(e);toast(t("failed"))}
   await refreshPush();
 }
 document.addEventListener("click",async e=>{const b=e.target.closest("[data-delpk]");if(!b)return;if(!confirm(t("delPkQ")))return;

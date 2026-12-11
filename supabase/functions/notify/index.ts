@@ -8,7 +8,8 @@
 //   repair   -> management and the concierge for a new request; the unit when its status changes
 //   entry    -> the unit for a new entry notice; management and the concierge for the unit's answer
 //   due      -> once a day, called by the database: jobs that are due, to management and the concierge
-// Needs two secrets: VAPID_PUBLIC_KEY and VAPID_PRIVATE_JWK (made on the setup page).
+// Notification keys: the VAPID_PUBLIC_KEY and VAPID_PRIVATE_JWK secrets if they're set; otherwise the
+// function makes its own pair once and keeps it in the private push_keys table, so nobody has to copy keys.
 // Uses only built-in web features, no libraries.
 
 const env = (k: string) => Deno.env.get(k) ?? "";
@@ -71,6 +72,23 @@ export async function vapidHeader(endpoint: string, pub: string, privJwk: string
   return `vapid t=${h}.${c}.${b64u(sig)}, k=${pub}`;
 }
 
+let keyCache: { pub: string; priv: string } | null = null;
+async function vapidKeys() {
+  if (keyCache) return keyCache;
+  if (env("VAPID_PUBLIC_KEY") && env("VAPID_PRIVATE_JWK")) return (keyCache = { pub: env("VAPID_PUBLIC_KEY"), priv: env("VAPID_PRIVATE_JWK") });
+  const read = async () => ((await (await rest("push_keys?id=eq.1&select=pub,priv_jwk")).json()) as { pub: string; priv_jwk: string }[])?.[0];
+  let row = await read();
+  if (!row) {
+    const k = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+    const pub = b64u(await crypto.subtle.exportKey("raw", k.publicKey));
+    const priv = JSON.stringify(await crypto.subtle.exportKey("jwk", k.privateKey));
+    await rest("push_keys", { method: "POST", headers: { Prefer: "resolution=ignore-duplicates,return=minimal" }, body: JSON.stringify({ id: 1, pub, priv_jwk: priv }) });
+    row = await read();
+  }
+  if (!row) throw new Error("notification keys missing");
+  return (keyCache = { pub: row.pub, priv: row.priv_jwk });
+}
+
 function rest(path: string, init: RequestInit = {}) {
   const headers: Record<string, string> = { apikey: SECRET, "Content-Type": "application/json" };
   if (SECRET.split(".").length === 3) headers.Authorization = "Bearer " + SECRET;
@@ -97,8 +115,7 @@ const REPAIR: Record<string, string> = {
 // Sends one notification to every phone of these people.
 async function sendTo(ids: string[], m: Msg) {
   if (!ids.length) return 0;
-  const pub = env("VAPID_PUBLIC_KEY"), priv = env("VAPID_PRIVATE_JWK");
-  if (!pub || !priv) throw new Error("notification keys missing");
+  const { pub, priv } = await vapidKeys();
   const subs = await (await rest(`push_subscriptions?user_id=in.(${ids.map(q).join(",")})&select=id,endpoint,p256dh,auth`)).json();
   const payload = enc.encode(JSON.stringify({ title: String(m.title).slice(0, 120), body: String(m.body).slice(0, 300), url: m.url }));
   let sent = 0;
@@ -147,7 +164,7 @@ async function runDue() {
 export async function handler(req: Request) {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   // The app asks for the public half of the notification keys with a GET.
-  if (req.method === "GET") return json({ vapid: env("VAPID_PUBLIC_KEY") || null });
+  if (req.method === "GET") { try { return json({ vapid: (await vapidKeys()).pub }); } catch (e) { console.log("keys error", String(e)); return json({ vapid: null }); } }
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
   let body: { kind?: string; id?: string };
   try { body = await req.json(); } catch { return json({ error: "bad request" }, 400); }
