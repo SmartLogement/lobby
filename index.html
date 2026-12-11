@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=15">
+<link rel="stylesheet" href="style.css?v=16">
 <style>
 .screen{max-width:460px;margin:0 auto;padding:28px max(5vw,16px) 48px}
 .screen .btn{width:100%;margin-top:16px}
@@ -68,8 +68,8 @@
       <p class="msg" id="pMsg" role="status"></p>
     </form>
   </div>
-  <h2 style="margin-top:36px" data-t="haveAcct">Already joined on another phone?</h2>
-  <p class="note" data-t="signInNote">Sign in once on this phone to see your building's packages and notices.</p>
+  <h2 style="margin-top:36px" id="haveH" data-t="haveAcct">Already joined on another phone?</h2>
+  <p class="note" id="signInP" data-t="signInNote">Sign in once on this phone to see your building's packages and notices.</p>
   <button class="btn google" id="googleBtn" type="button" hidden data-t="google">Continue with Google</button>
   <p class="or" id="orLine" hidden data-t="or">or</p>
   <form id="emailForm" novalidate>
@@ -388,8 +388,8 @@
 
 <div class="toast" id="toast" role="status" hidden><span id="toastTxt"></span><button id="toastBtn" type="button" hidden></button></div>
 
-<script src="config.js?v=15"></script>
+<script src="config.js?v=16"></script>
 <script src="vendor/supabase-2.119.2.js"></script>
-<script src="app.js?v=15"></script>
+<script src="app.js?v=16"></script>
 </body>
 </html>

@@ -1,0 +1,48 @@
+# Codemagic (cloud Mac) build for the SmartLogement iPhone app.
+# It builds native/ios and sends the build to App Store Connect, where it shows up in TestFlight.
+# Before the first run, in Codemagic: connect the SmartLogement/lobby repository, and under
+# Team settings > Integrations > Developer Portal add an App Store Connect API key named "SmartLogement ASC".
+# No secrets live in this file.
+workflows:
+  ios-testflight:
+    name: iPhone app to TestFlight
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    integrations:
+      app_store_connect: SmartLogement ASC
+    environment:
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: ca.smartlogement.app
+      node: 22
+      xcode: latest
+      vars:
+        XCODE_PROJECT: "native/ios/App/App.xcodeproj"
+        XCODE_SCHEME: "App"
+        APP_STORE_APPLE_ID: "0000000000"   # put your app's Apple ID here (App Store Connect > App Information)
+    triggering:
+      events: []   # runs only when started by hand in Codemagic
+    scripts:
+      - name: Install the app shell
+        script: |
+          cd native
+          npm ci
+          npx cap sync ios
+      - name: Use the signing files
+        script: xcode-project use-profiles
+      - name: Set the build number
+        script: |
+          LATEST=$(app-store-connect get-latest-build-number "$APP_STORE_APPLE_ID" || echo 0)
+          cd native/ios/App
+          agvtool new-version -all $((LATEST + 1))
+      - name: Build the app
+        script: |
+          xcode-project build-ipa \
+            --project "$XCODE_PROJECT" \
+            --scheme "$XCODE_SCHEME"
+    artifacts:
+      - build/ios/ipa/*.ipa
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true

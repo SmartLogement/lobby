@@ -49,7 +49,7 @@ async function afterAuth(session){
   if(!u){uid=null;teardown();
     // Scanned the poster: make an account on this phone without asking for an email.
     if(savedCode()&&!anonTried){anonTried=true;show("sLoading");texts();const r=await sb.auth.signInAnonymously();if(!r.error)return;console.error(r.error);$("codeMsg").className="msg err";$("codeMsg").textContent=t("anonFailed")+det(r.error)}
-    $("googleBtn").hidden=!CFG.google;$("orLine").hidden=!CFG.google;if(!$("aCode").value)$("aCode").value=savedCode();show("sAuth");texts();return}
+    $("googleBtn").hidden=!CFG.google||NATIVE;$("orLine").hidden=!CFG.google||NATIVE;$("emailForm").hidden=NATIVE;$("haveH").hidden=NATIVE;$("signInP").hidden=NATIVE;if(!$("aCode").value)$("aCode").value=savedCode();show("sAuth");texts();return}
   if(u.id===uid&&(loaded||busy===u.id))return;
   busy=u.id;try{await loadMe(u)}finally{busy=null}
 }
@@ -147,8 +147,21 @@ function notify(kind,id){try{sb.functions.invoke("notify",{body:{kind,id}}).then
 const isIOS=()=>/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
 const standalone=()=>navigator.standalone===true||(window.matchMedia&&matchMedia("(display-mode: standalone)").matches);
 const pushCapable=()=>"serviceWorker" in navigator&&"PushManager" in window&&"Notification" in window;
+// The App Store version: the same site inside an iPhone app. Alerts come from Apple push, not web push.
+const NATIVE=!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());
+const PN=NATIVE?(window.Capacitor.Plugins&&window.Capacitor.Plugins.PushNotifications)||(window.Capacitor.registerPlugin&&window.Capacitor.registerPlugin("PushNotifications")):null;
+const APPLE="https://api.push.apple.com/3/device/";let appleTok="",appleWait=null;
+async function nativeListen(){if(!PN||nativeListen.done)return;nativeListen.done=true;
+  await PN.addListener("registration",async r=>{appleTok=String(r&&r.value||"");const w=appleWait;appleWait=null;const ok=appleTok?await saveApple():false;if(w)w(ok);else await refreshPush()});
+  await PN.addListener("registrationError",e=>{const w=appleWait;appleWait=null;pushProblem("pushSubFail",(e&&e.error)||"");if(w)w(false)});
+  await PN.addListener("pushNotificationActionPerformed",a=>{const u=a&&a.notification&&a.notification.data&&a.notification.data.url;if(typeof u==="string"&&u.startsWith(location.origin+"/"))location.href=u})}
+async function saveApple(){if(!appleTok||!uid)return false;
+  try{const r=await sb.rpc("save_push",{ep:APPLE+appleTok,key_p256dh:"apns",key_auth:"apns"});if(r.error){console.error(r.error);return false}}catch(e){console.error(e);return false}
+  pushSaved=uid+"|"+APPLE+appleTok;return true}
+const appleRegister=()=>new Promise(res=>{appleWait=res;PN.register().catch(e=>{appleWait=null;console.error(e);res(false)});setTimeout(()=>{if(appleWait===res){appleWait=null;res(false)}},15000)});
 let pushState="hidden";
 async function initPush(){
+  if(NATIVE){await nativeListen();await refreshPush();return}
   if("serviceWorker" in navigator){try{await navigator.serviceWorker.register("sw.js")}catch(e){console.warn(e)}}
   if(!vapid){try{const r=await sb.functions.invoke("notify",{method:"GET"});vapid=r&&r.data&&r.data.vapid||null}catch(e){vapid=null}}
   await refreshPush();
@@ -160,6 +173,11 @@ async function savePush(sub){const j=sub.toJSON();if(!j||!j.endpoint||!j.keys)re
   try{const r=await sb.rpc("save_push",{ep:j.endpoint,key_p256dh:j.keys.p256dh,key_auth:j.keys.auth});if(r.error){console.error(r.error);return false}}catch(e){console.error(e);return false}
   ls.set(pushMark(),vapid);pushSaved=uid+"|"+j.endpoint;return true}
 async function refreshPush(){
+  if(NATIVE){if(!PN)pushState="hidden";else{let p="prompt";try{p=(await PN.checkPermissions()).receive}catch(e){}
+      if(p==="denied")pushState="blocked";else if(p!=="granted")pushState="off";
+      else if(appleTok&&pushSaved===uid+"|"+APPLE+appleTok)pushState="on";
+      else pushState=(appleTok?await saveApple():await appleRegister())?"on":"fail"}
+    renderPush();return}
   if(!vapid)pushState="hidden";
   else if(!pushCapable())pushState=isIOS()&&!standalone()?"ios":"no";
   else if(Notification.permission==="denied")pushState="blocked";
@@ -187,6 +205,12 @@ function pushProblem(code,detail){pushErr=t(code)+(detail?" ("+detail+")":"");to
   try{sb.functions.invoke("notify",{body:{kind:"diag",msg:(code+" "+(detail||"")+" | standalone="+standalone()+" perm="+(window.Notification?Notification.permission:"none")+" | "+navigator.userAgent).slice(0,400)}}).catch(()=>{})}catch(e){}}
 async function enablePush(fresh){
   pushErr="";
+  if(NATIVE){try{const p=(await PN.requestPermissions()).receive;
+      if(p!=="granted"){pushProblem(p==="denied"?"pushDenied":"pushNoAnswer",p);await refreshPush();return}
+      if(fresh===true)appleTok="";pushSaved="";
+      if(appleTok?await saveApple():await appleRegister())toast(t("pushDone"));else pushProblem("pushSaveFail","")}
+    catch(e){console.error(e);pushProblem("pushSubFail",(e&&e.message)||String(e))}
+    await refreshPush();return}
   try{const perm=await Notification.requestPermission();
     if(perm!=="granted"){pushProblem(perm==="denied"?"pushDenied":"pushNoAnswer",perm);await refreshPush();return}
     const reg=await navigator.serviceWorker.ready;let sub=await reg.pushManager.getSubscription();
@@ -290,7 +314,7 @@ document.addEventListener("click",async e=>{
 });
 document.addEventListener("change",e=>{const r=e.target.closest("select[data-role]");if(r)memberAct(r.dataset.role,"role",r.value)});
 $("copyInvite").onclick=()=>{const txt=t("invite",{l:joinLink(building.join_code),c:building.join_code});const done=()=>$("mbMsg").textContent=t("copied");try{navigator.clipboard.writeText(txt).then(done,()=>{$("mbMsg").textContent=txt})}catch(err){$("mbMsg").textContent=txt}};
-$("whoBtn").onclick=()=>{$("whoH").textContent=$("whoBtn").textContent;$("whoInfo").textContent=isAnon?t("anonInfo"):t("whoInfo",{e:email});$("keepBox").hidden=!(isAnon&&CFG.google);renderPush();$("soundChk").checked=soundOn();$("whoSheet").hidden=false;$("whoDone").focus()};
+$("whoBtn").onclick=()=>{$("whoH").textContent=$("whoBtn").textContent;$("whoInfo").textContent=isAnon?t("anonInfo"):t("whoInfo",{e:email});$("keepBox").hidden=!(isAnon&&CFG.google)||NATIVE;renderPush();$("soundChk").checked=soundOn();$("whoSheet").hidden=false;$("whoDone").focus()};
 $("soundChk").onchange=e=>{ls.set("sl.sound",e.target.checked);if(e.target.checked){audio();setTimeout(()=>chime(false),60)}};
 $("whoDone").onclick=()=>{$("whoSheet").hidden=true;$("whoBtn").focus()};
 $("bellBtn").onclick=()=>{$("bellSheet").hidden=false;render();$("bellDone").focus()};

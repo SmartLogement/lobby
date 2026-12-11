@@ -1,0 +1,18 @@
+{
+  "appId": "ca.smartlogement.app",
+  "appName": "SmartLogement",
+  "webDir": "www",
+  "server": {
+    "url": "https://smartlogement.ca/",
+    "errorPath": "index.html",
+    "allowNavigation": ["smartlogement.ca", "*.supabase.co"]
+  },
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#2f7d5f",
+    "limitsNavigationsToAppBoundDomains": false
+  },
+  "plugins": {
+    "PushNotifications": { "presentationOptions": ["badge", "sound", "alert"] }
+  }
+}

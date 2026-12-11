@@ -1,4 +1,4 @@
-// SmartLogement "notify" function: sends phone notifications (web push).
+// SmartLogement "notify" function: sends phone notifications (web push, and Apple push for the iPhone app).
 // The app calls it right after someone logs a package, posts a notice or sends a unit message.
 // It checks who is calling, reads the new row, and notifies:
 //   package  -> the people in that unit
@@ -125,6 +125,38 @@ const REPAIR: Record<string, string> = {
   cancelled: "Repair request closed · Demande de réparation fermée",
 };
 
+// iPhone app (App Store version): Apple push. It stays off until the four APNS_ secrets are set.
+// The app saves its Apple device token as the endpoint APNS_PREFIX + token.
+const APNS_PREFIX = "https://api.push.apple.com/3/device/";
+const APNS = { p8: env("APNS_KEY_P8"), kid: env("APNS_KEY_ID"), team: env("APNS_TEAM_ID"), topic: env("APNS_TOPIC") || "ca.smartlogement.app", sandbox: env("APNS_SANDBOX") === "1" };
+let apnsJwt: { t: string; at: number } | null = null;
+async function apnsToken() {
+  if (apnsJwt && Date.now() - apnsJwt.at < 40 * 60 * 1000) return apnsJwt.t;
+  const der = APNS.p8.replace(/\\n/g, "\n").replace(/-----[^-]+-----/g, "").replace(/\s+/g, "");
+  const key = await crypto.subtle.importKey("pkcs8", Uint8Array.from(atob(der), (c) => c.charCodeAt(0)), { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
+  const head = b64u(enc.encode(JSON.stringify({ alg: "ES256", kid: APNS.kid })));
+  const claims = b64u(enc.encode(JSON.stringify({ iss: APNS.team, iat: Math.floor(Date.now() / 1000) })));
+  const sig = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, enc.encode(head + "." + claims));
+  apnsJwt = { t: `${head}.${claims}.${b64u(sig)}`, at: Date.now() };
+  return apnsJwt.t;
+}
+async function sendApple(s: { id: string; endpoint: string }, m: Msg) {
+  if (!APNS.p8 || !APNS.kid || !APNS.team) return false;
+  const tok = s.endpoint.slice(APNS_PREFIX.length);
+  if (!/^[0-9a-fA-F]{32,200}$/.test(tok)) { await rest(`push_subscriptions?id=eq.${q(s.id)}`, { method: "DELETE" }); return false; }
+  const host = APNS.sandbox ? "https://api.sandbox.push.apple.com" : "https://api.push.apple.com";
+  const r = await fetch(`${host}/3/device/${tok}`, {
+    method: "POST",
+    headers: { authorization: "bearer " + await apnsToken(), "apns-topic": APNS.topic, "apns-push-type": "alert", "apns-priority": "10", "apns-expiration": String(Math.floor(Date.now() / 1000) + 86400), "content-type": "application/json" },
+    body: JSON.stringify({ aps: { alert: { title: String(m.title).slice(0, 120), body: String(m.body).slice(0, 300) }, sound: "default" }, url: m.url }),
+  });
+  if (r.ok) return true;
+  const why = await r.text();
+  if (r.status === 410 || /BadDeviceToken|DeviceTokenNotForTopic|Unregistered/.test(why)) await rest(`push_subscriptions?id=eq.${q(s.id)}`, { method: "DELETE" });
+  else console.log("apple push failed", r.status, why);
+  return false;
+}
+
 // Sends one notification to every phone of these people.
 async function sendTo(ids: string[], m: Msg) {
   if (!ids.length) return 0;
@@ -134,6 +166,7 @@ async function sendTo(ids: string[], m: Msg) {
   let sent = 0;
   await Promise.all((subs as { id: string; endpoint: string; p256dh: string; auth: string }[]).map(async (s) => {
     try {
+      if (s.endpoint.startsWith(APNS_PREFIX)) { if (await sendApple(s, m)) sent++; return; }
       const r = await fetch(s.endpoint, {
         method: "POST",
         headers: { Authorization: await vapidHeader(s.endpoint, pub, priv), "Content-Encoding": "aes128gcm", "Content-Type": "application/octet-stream", TTL: "86400", Urgency: "high" },
