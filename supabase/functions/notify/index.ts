@@ -5,7 +5,8 @@
 //   message  -> the people in that unit
 //   notice   -> everyone, when management or the concierge posted it (urgent ones too);
 //               management and the concierge, when a tenant posted it
-//   repair   -> management and the concierge for a new request; the unit when its status changes
+//   repair   -> management and the concierge for a new request; the unit when it's acknowledged (seen)
+//               and each time its status changes
 //   entry    -> the unit for a new entry notice; management and the concierge for the unit's answer
 //   courier  -> no sign-in: a delivery person scanned the lobby poster; logs the package with its photo
 //               and notifies that unit (limited per phone, per unit and per building)
@@ -347,6 +348,12 @@ export async function handler(req: Request) {
       } else if (row.status === "new") {
         ids = await people(`${b}&${STAFF}`, uid);
         m = { title: "New repair request · Nouvelle demande de réparation", body: `Unit ${row.unit} · Logement ${row.unit}: ${row.title}`, url: APP + "#repairs" };
+      } else if (row.status === "received" && mine(row.acknowledged_by, row.acknowledged_at)) {
+        // The concierge (or management) just acknowledged it: tell the unit it was seen.
+        ids = await people(unit, uid);
+        const me = (await (await rest(`members?${b}&user_id=eq.${q(uid)}&approved=is.true&select=role`)).json()) as { role: string }[];
+        const by = me.some((x) => x.role === "mgmt") ? "Management · La gestion" : "The concierge · Le concierge";
+        m = { title: "Your report was seen · Votre demande a été vue", body: `${by}: ${where ? where + ": " : ""}${row.title}`, url: APP + (where ? "#laundry" : "#repairs") };
       } else {
         ids = await people(unit, uid);
         const extra = [row.status === "scheduled" ? row.scheduled_for : null, row.staff_note].filter(Boolean).join(" · ");
