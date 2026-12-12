@@ -14,7 +14,7 @@
 //   due      -> once a day, called by the database: jobs that are due, to management and the concierge;
 //               also forgets the phones of people who were removed
 //   escalate -> every 5 minutes, called by the database: repair reports nobody acknowledged in time
-//               (an hour by default) go to management, once each
+//               (an hour by default) go to management, once each; outside quiet hours unless major
 // Notification keys: the VAPID_PUBLIC_KEY and VAPID_PRIVATE_JWK secrets if they're set; otherwise the
 // function makes its own pair once and keeps it in the private push_keys table, so nobody has to copy keys.
 // Uses only built-in web features, no libraries.
@@ -214,31 +214,52 @@ async function runDue() {
 // Every 5 minutes (called by the database's scheduler): a report still "New" and not acknowledged
 // after the building's wait (an hour by default) goes to management, once. Reports older than a day
 // are left alone, so turning this on doesn't flood anyone with old reports.
+// Quiet hours (7 PM to 7 AM by default, building time): only major reports go out at night: ones marked
+// urgent, laundry room reports, and ones that mention a leak, flooding, fire, smoke or gas. The rest wait
+// and go out when quiet hours end.
 const waited = (min: number, fr = false) => min % 60 !== 0 ? `${min} min`
   : `${min / 60} ${fr ? "heure" : "hour"}${min > 60 ? "s" : ""}`;
+const MAJOR = /leak|flood|burst|fire|smoke|gas\b|sprinkler|fuite|inond|d[ée]g[âa]t d'eau|feu\b|incendie|fum[ée]e|gaz\b|gicleur/i;
+type Rep = { id: string; unit: string; title: string; details: string | null; place: string | null; urgent: boolean | null };
+const isMajor = (x: Rep) => !!x.urgent || (!!x.place && x.place !== "unit") || MAJOR.test(`${x.title} ${x.details ?? ""}`);
+function inQuiet(tz: string, from: string | null, until: string | null) {
+  if (!from || !until) return false;
+  let hm: string;
+  try { hm = new Date().toLocaleTimeString("en-GB", { timeZone: tz || "America/Toronto", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }); }
+  catch { hm = new Date().toLocaleTimeString("en-GB", { timeZone: "America/Toronto", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }); }
+  const f = from.slice(0, 5), u = until.slice(0, 5);
+  return f <= u ? hm >= f && hm < u : hm >= f || hm < u;
+}
 async function runEscalate() {
-  const blds = (await (await rest("buildings?escalate_minutes=not.is.null&select=id,escalate_minutes")).json()) as { id: string; escalate_minutes: number }[];
-  let reports = 0, sent = 0;
+  const blds = (await (await rest("buildings?escalate_minutes=not.is.null&select=id,escalate_minutes,quiet_from,quiet_until,time_zone")).json()) as
+    { id: string; escalate_minutes: number; quiet_from: string | null; quiet_until: string | null; time_zone: string | null }[];
+  let reports = 0, sent = 0, held = 0;
   for (const bl of Array.isArray(blds) ? blds : []) {
     const cutoff = new Date(Date.now() - bl.escalate_minutes * 60e3).toISOString();
     const oldest = new Date(Date.now() - bl.escalate_minutes * 60e3 - 864e5).toISOString();
+    const due = (await (await rest(`repairs?building_id=eq.${q(bl.id)}&status=eq.new&acknowledged_at=is.null&escalated_at=is.null&created_at=lt.${cutoff}&created_at=gt.${oldest}&select=id,unit,title,details,place,urgent`)).json()) as Rep[];
+    if (!Array.isArray(due) || !due.length) continue;
+    const quiet = inQuiet(bl.time_zone ?? "", bl.quiet_from, bl.quiet_until);
+    const pick = quiet ? due.filter(isMajor) : due;
+    held += due.length - pick.length;
+    if (!pick.length) continue;
     // Claim the reports first (only rows not yet escalated), so two runs at once can't both send.
-    const r = await rest(`repairs?building_id=eq.${q(bl.id)}&status=eq.new&acknowledged_at=is.null&escalated_at=is.null&created_at=lt.${cutoff}&created_at=gt.${oldest}`, {
+    const r = await rest(`repairs?id=in.(${pick.map((x) => q(x.id)).join(",")})&escalated_at=is.null&acknowledged_at=is.null&status=eq.new`, {
       method: "PATCH", headers: { Prefer: "return=representation" },
       body: JSON.stringify({ escalated_at: new Date().toISOString() }),
     });
-    const list = (r.ok ? await r.json() : []) as { id: string; unit: string; title: string; place: string | null }[];
+    const list = (r.ok ? await r.json() : []) as Rep[];
     if (!list.length) continue;
     reports += list.length;
     const ids = await people(`building_id=eq.${q(bl.id)}&role=eq.mgmt`);
-    const line = (x: (typeof list)[0]) => `${x.place && x.place !== "unit" ? PLACE[x.place] + ": " : ""}${x.title} (unit ${x.unit} · logement ${x.unit})`;
+    const line = (x: Rep) => `${x.place && x.place !== "unit" ? PLACE[x.place] + ": " : ""}${x.title} (unit ${x.unit} · logement ${x.unit})`;
     sent += await sendTo(ids, {
-      title: `Not acknowledged after ${waited(bl.escalate_minutes)} · Sans réponse après ${waited(bl.escalate_minutes, true)}`,
+      title: `${quiet ? "Urgent · " : ""}Not acknowledged after ${waited(bl.escalate_minutes)} · Sans réponse après ${waited(bl.escalate_minutes, true)}`,
       body: list.length === 1 ? line(list[0]) : `${list.length} reports · ${list.length} demandes: ` + list.map(line).join(", "),
       url: APP + "#repairs",
     });
   }
-  return json({ escalated: reports, sent });
+  return json({ escalated: reports, sent, held });
 }
 
 // Phones of people who were removed from every building stop being kept.
