@@ -13,6 +13,8 @@
 //   delete_me -> the signed-in person deletes their own account
 //   due      -> once a day, called by the database: jobs that are due, to management and the concierge;
 //               also forgets the phones of people who were removed
+//   escalate -> every 5 minutes, called by the database: repair reports nobody acknowledged in time
+//               (an hour by default) go to management, once each
 // Notification keys: the VAPID_PUBLIC_KEY and VAPID_PRIVATE_JWK secrets if they're set; otherwise the
 // function makes its own pair once and keeps it in the private push_keys table, so nobody has to copy keys.
 // Uses only built-in web features, no libraries.
@@ -209,6 +211,36 @@ async function runDue() {
   return json({ jobs: jobs.length, sent, cleaned: await cleanSubs() });
 }
 
+// Every 5 minutes (called by the database's scheduler): a report still "New" and not acknowledged
+// after the building's wait (an hour by default) goes to management, once. Reports older than a day
+// are left alone, so turning this on doesn't flood anyone with old reports.
+const waited = (min: number, fr = false) => min % 60 !== 0 ? `${min} min`
+  : `${min / 60} ${fr ? "heure" : "hour"}${min > 60 ? "s" : ""}`;
+async function runEscalate() {
+  const blds = (await (await rest("buildings?escalate_minutes=not.is.null&select=id,escalate_minutes")).json()) as { id: string; escalate_minutes: number }[];
+  let reports = 0, sent = 0;
+  for (const bl of Array.isArray(blds) ? blds : []) {
+    const cutoff = new Date(Date.now() - bl.escalate_minutes * 60e3).toISOString();
+    const oldest = new Date(Date.now() - bl.escalate_minutes * 60e3 - 864e5).toISOString();
+    // Claim the reports first (only rows not yet escalated), so two runs at once can't both send.
+    const r = await rest(`repairs?building_id=eq.${q(bl.id)}&status=eq.new&acknowledged_at=is.null&escalated_at=is.null&created_at=lt.${cutoff}&created_at=gt.${oldest}`, {
+      method: "PATCH", headers: { Prefer: "return=representation" },
+      body: JSON.stringify({ escalated_at: new Date().toISOString() }),
+    });
+    const list = (r.ok ? await r.json() : []) as { id: string; unit: string; title: string; place: string | null }[];
+    if (!list.length) continue;
+    reports += list.length;
+    const ids = await people(`building_id=eq.${q(bl.id)}&role=eq.mgmt`);
+    const line = (x: (typeof list)[0]) => `${x.place && x.place !== "unit" ? PLACE[x.place] + ": " : ""}${x.title} (unit ${x.unit} · logement ${x.unit})`;
+    sent += await sendTo(ids, {
+      title: `Not acknowledged after ${waited(bl.escalate_minutes)} · Sans réponse après ${waited(bl.escalate_minutes, true)}`,
+      body: list.length === 1 ? line(list[0]) : `${list.length} reports · ${list.length} demandes: ` + list.map(line).join(", "),
+      url: APP + "#repairs",
+    });
+  }
+  return json({ escalated: reports, sent });
+}
+
 // Phones of people who were removed from every building stop being kept.
 async function cleanSubs() {
   const mem = await (await rest("members?select=user_id")).json();
@@ -285,6 +317,7 @@ export async function handler(req: Request) {
   try { body = await req.json(); } catch { return json({ error: "bad request" }, 400); }
   try {
     if (body.kind === "due") return await runDue();
+    if (body.kind === "escalate") return await runEscalate();
     if (body.kind === "courier") return await courier(req, body);
     const auth = req.headers.get("Authorization") ?? "";
     const who = await fetch(`${URL_}/auth/v1/user`, { headers: { apikey: PUBLISHABLE, Authorization: auth } });
