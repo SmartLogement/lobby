@@ -102,7 +102,7 @@ document.addEventListener("click",async e=>{if(!e.target.closest("[data-delacct]
 document.addEventListener("click",async e=>{if(e.target.closest("[data-signout]")){if(isAnon&&me&&me.approved&&!confirm(t("anonOut")))return;$("whoSheet").hidden=true;anonTried=true;await sb.auth.signOut();loaded=false;afterAuth(null)}});
 
 /* ---------- loading the building ---------- */
-function teardown(){if(chan){sb.removeChannel(chan);chan=null}data.packages.clear();data.notices.clear();data.members.clear();data.messages.clear();me=null;building=null;loaded=false;moreClear();$("urgentBar").hidden=true}
+function teardown(){if(chan){sb.removeChannel(chan);chan=null}data.packages.clear();data.notices.clear();data.members.clear();data.messages.clear();me=null;building=null;loaded=false;moreClear();$("urgentBar").hidden=true;fireStop(false)}
 async function loadMembers(){const r=await sb.from("members").select("*").eq("building_id",me.building_id);if(ok(r)){data.members=new Map(r.data.map(m=>[m.user_id,m]));const mine=data.members.get(uid);if(mine)me=mine}}
 async function startApp(){
   if(chan){sb.removeChannel(chan);chan=null}
@@ -314,7 +314,7 @@ document.addEventListener("click",async e=>{
 });
 document.addEventListener("change",e=>{const r=e.target.closest("select[data-role]");if(r)memberAct(r.dataset.role,"role",r.value)});
 $("copyInvite").onclick=()=>{const txt=t("invite",{l:joinLink(building.join_code),c:building.join_code});const done=()=>$("mbMsg").textContent=t("copied");try{navigator.clipboard.writeText(txt).then(done,()=>{$("mbMsg").textContent=txt})}catch(err){$("mbMsg").textContent=txt}};
-$("whoBtn").onclick=()=>{$("whoH").textContent=$("whoBtn").textContent;$("whoInfo").textContent=isAnon?t("anonInfo"):t("whoInfo",{e:email});$("keepBox").hidden=!(isAnon&&CFG.google)||NATIVE;renderPush();$("soundChk").checked=soundOn();$("whoSheet").hidden=false;$("whoDone").focus()};
+$("whoBtn").onclick=()=>{$("whoH").textContent=$("whoBtn").textContent;$("whoInfo").textContent=isAnon?t("anonInfo"):t("whoInfo",{e:email});$("keepBox").hidden=!(isAnon&&CFG.google)||NATIVE;renderPush();$("soundChk").checked=soundOn();$("fireChk").checked=fireOn();$("whoSheet").hidden=false;$("whoDone").focus()};
 $("soundChk").onchange=e=>{ls.set("sl.sound",e.target.checked);if(e.target.checked){audio();setTimeout(()=>chime(false),60)}};
 $("whoDone").onclick=()=>{$("whoSheet").hidden=true;$("whoBtn").focus()};
 $("bellBtn").onclick=()=>{$("bellSheet").hidden=false;render();$("bellDone").focus()};
@@ -427,7 +427,8 @@ function moreRender(){
   const urg=[...data.notices.values()].filter(n=>n.urgent&&Date.now()-ms(n.posted_at)<12*3600e3&&ms(n.posted_at)>more.urgHideAt).sort((a,b)=>ms(b.posted_at)-ms(a.posted_at))[0];
   $("urgentBar").hidden=!urg;
   if(urg){$("urgTxt").innerHTML=`<strong>${esc(urg.title)}</strong>${urg.body?`<span>${esc(urg.body)}</span>`:""}<small>${esc(who(urg.posted_by))} · ${esc(ago(urg.posted_at))}</small>`;$("urgHideBtn").dataset.at=ms(urg.posted_at)}
-  for(const n of data.notices.values())if(n.urgent&&!more.urgSeen.has(n.id)){more.urgSeen.add(n.id);if(n.posted_by!==uid){toast(n.title);if(ms(n.posted_at)>bootAt){lastChime=Math.max(lastChime,Date.now(),ms(n.posted_at));chime(true)}}}
+  for(const n of data.notices.values())if(n.urgent&&!more.urgSeen.has(n.id)){more.urgSeen.add(n.id);if(n.posted_by!==uid){toast(n.title);if(ms(n.posted_at)>bootAt&&!isFire(n)){lastChime=Math.max(lastChime,Date.now(),ms(n.posted_at));chime(true)}}}
+  fireCheck();
   // repairs
   if(more.ready.rp){
     const all=[...more.repairs.values()].filter(r=>staff||r.unit===me.unit).sort((a,b)=>ms(b.created_at)-ms(a.created_at));
@@ -528,6 +529,80 @@ document.addEventListener("click",async e=>{const el=e.target.closest("[data-urg
   if(d.jobdone){el.disabled=true;const r=await sb.rpc("job_done",{job:d.jobdone});el.disabled=false;if(ok(r)){const x=await sb.from("jobs").select("*").eq("id",d.jobdone).single();if(!x.error&&x.data)more.jobs.set(d.jobdone,x.data);render();toast(t("jobMarked"))}return}
   if(d.jobdel){if(!confirm(t("jobDelQ")))return;const r=await sb.from("jobs").delete().eq("id",d.jobdel);if(ok(r)){more.jobs.delete(d.jobdel);render();toast(t("jobRemoved"))}return}
 });
+
+/* ---------- fire alarm: a loud, repeating alarm and vibration while the app is open ---------- */
+// It rings for an urgent notice about a fire, until the person taps "I'm aware". An all clear, a planned
+// test or back to normal stops it. Phones only let it sound while the app is open, at the phone's volume;
+// no web app can force sound through silent mode or Do Not Disturb.
+Object.assign(T.en,{fireH:"Fire alarm",fireStop:"I'm aware. Stop the alarm",fireL:"Ring a loud alarm for fire alerts while the app is open",
+  fireNote:"Follow the building's fire procedure. This app never replaces the building's fire alarm."});
+Object.assign(T.fr,{fireH:"Alarme incendie",fireStop:"J'ai compris. Arrêter l'alarme",fireL:"Faire sonner une alarme forte pour les alertes incendie quand l'application est ouverte",
+  fireNote:"Suivez la procédure incendie de l'immeuble. Cette application ne remplace jamais l'alarme incendie de l'immeuble."});
+// The same test as the notify function: about a fire, but not an all clear, a planned test or back to normal.
+const FIRE_RE=/\b(fire|smoke|evacuat)|feu|incendie|fum[ée]e|[ée]vacu/i,CALM_RE=/all clear|fin de l'alerte|\btests?\b|test prévu|false alarm|fausse alarme|back to normal|retour [àa] la normale/i;
+const isFire=n=>!!n&&!!n.urgent&&!CALM_RE.test(n.title||"")&&FIRE_RE.test((n.title||"")+" "+(n.body||""));
+const isCalm=n=>!!n&&!!n.urgent&&CALM_RE.test(n.title||"");
+const fireOn=()=>ls.get("sl.fireSound",true)!==false;
+const FIRE_MIN=30;// a fire alert rings if it came in during the last 30 minutes
+const fire={el:null,ready:false,id:null,timer:null,wa:false};
+// The alarm sound, made here so there's no file to download: the fire alarm's three-beat rhythm
+// (three half-second rising tones, then a pause), at the pitch phone speakers play loudest.
+function sirenUrl(){const rate=22050,len=rate*4,buf=new ArrayBuffer(44+len*2),v=new DataView(buf);
+  const str=(o,x)=>{for(let i=0;i<x.length;i++)v.setUint8(o+i,x.charCodeAt(i))};
+  str(0,"RIFF");v.setUint32(4,36+len*2,true);str(8,"WAVEfmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
+  v.setUint32(24,rate,true);v.setUint32(28,rate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);str(36,"data");v.setUint32(40,len*2,true);
+  let ph=0;for(let i=0;i<len;i++){const s=i/rate,k=Math.floor(s),inBeat=k<3&&s-k<.5,x=s-k;let y=0;
+    if(inBeat){const f=1400+1600*(x/.5);ph+=2*Math.PI*f/rate;const env=Math.min(1,x/.01,(.5-x)/.01);y=Math.tanh(3*Math.sin(ph))*.97*env}
+    v.setInt16(44+i*2,Math.round(y*32767),true)}
+  return URL.createObjectURL(new Blob([buf],{type:"audio/wav"}))}
+// Browsers only let a page play sound after a tap, so the first tap in the app readies the alarm by
+// playing the silent end of the sound for an instant. A tap while an alarm shows without sound starts it.
+function fireUnlock(e){if(!fireOn()||!me)return;if(e&&e.target&&e.target.closest&&e.target.closest("#fireStopBtn"))return;
+  if(soundOn()||fire.id)audio();
+  if(fire.id){if(!fire.el||fire.el.paused)fireSound();fire.ready=true;return}
+  if(fire.ready)return;
+  try{if(!fire.el){fire.el=new Audio(sirenUrl());fire.el.loop=true;fire.el.preload="auto"}
+    const el=fire.el;el.currentTime=3.2;
+    const p=el.play();if(p&&p.then)p.then(()=>{if(!fire.id){el.pause();el.currentTime=0}fire.ready=true},()=>{});
+    else{el.pause();fire.ready=true}}catch(x){}}
+["touchend","click","keydown"].forEach(ev=>document.addEventListener(ev,fireUnlock,{passive:true,capture:true}));
+// Backup sound through Web Audio, for browsers that won't loop the audio file.
+function fireBeeps(){const c=audio();if(!c||c.state!=="running")return;
+  for(let k=0;k<3;k++){const o=c.createOscillator(),g=c.createGain(),t0=c.currentTime+k;o.type="square";
+    o.frequency.setValueAtTime(1400,t0);o.frequency.linearRampToValueAtTime(3000,t0+.5);
+    g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(.5,t0+.01);g.gain.setValueAtTime(.5,t0+.48);g.gain.linearRampToValueAtTime(0,t0+.5);
+    o.connect(g).connect(c.destination);o.start(t0);o.stop(t0+.55)}}
+function fireBuzz(){try{if(navigator.vibrate)navigator.vibrate([500,500,500,500,500,1500])}catch(e){}}
+function fireSound(){if(!fireOn())return;
+  try{if(navigator.audioSession)navigator.audioSession.type="playback"}catch(e){}
+  if(!fire.el)try{fire.el=new Audio(sirenUrl());fire.el.loop=true}catch(e){}
+  const el=fire.el;if(!el){fire.wa=true;fireBeeps();return}
+  el.muted=false;el.volume=1;try{el.currentTime=0}catch(e){}
+  const p=el.play();if(p&&p.catch)p.catch(()=>{fire.wa=true;fireBeeps()})}
+function fireStart(n){fire.id=n.id;fire.wa=false;
+  $("fireTitle").textContent=n.title;$("fireBody").textContent=n.body||"";$("fireBody").hidden=!n.body;
+  $("fireSheet").hidden=false;$("fireStopBtn").focus();
+  fireSound();fireBuzz();clearInterval(fire.timer);
+  fire.timer=setInterval(()=>{fireBuzz();if(fire.wa)fireBeeps()},4000)}
+function fireStop(ack){if(ack&&fire.id&&uid){const k="sl.fireAck."+uid,a=ls.get(k,[]);if(!a.includes(fire.id))a.push(fire.id);ls.set(k,a.slice(-30))}
+  fire.id=null;fire.wa=false;clearInterval(fire.timer);fire.timer=null;
+  if(fire.el){try{fire.el.pause();fire.el.currentTime=0}catch(e){}}
+  try{if(navigator.vibrate)navigator.vibrate(0)}catch(e){}
+  try{if(navigator.audioSession)navigator.audioSession.type="auto"}catch(e){}
+  if($("fireSheet"))$("fireSheet").hidden=true}
+// The fire alert that should be ringing now, if any: the newest one from the last 30 minutes,
+// not sent by this person, not already stopped on this phone, and with no all clear after it.
+function fireActive(){if(!me||!uid)return null;const acked=ls.get("sl.fireAck."+uid,[]),since=Date.now()-FIRE_MIN*60e3;let f=null,calm=0;
+  for(const n of data.notices.values()){const at=ms(n.posted_at);
+    if(isCalm(n))calm=Math.max(calm,at);
+    else if(isFire(n)&&at>since&&n.posted_by!==uid&&!acked.includes(n.id)&&(!f||at>ms(f.posted_at)))f=n}
+  return f&&ms(f.posted_at)>calm?f:null}
+function fireCheck(){const f=fireActive();
+  if(f&&f.id!==fire.id)fireStart(f);else if(!f&&fire.id)fireStop(false)}
+$("fireStopBtn").onclick=()=>fireStop(true);
+$("fireChk").onchange=e=>{ls.set("sl.fireSound",e.target.checked);if(!e.target.checked&&fire.el)try{fire.el.pause()}catch(x){}};
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&me&&loaded)fireCheck()});
+setInterval(()=>{if(me&&loaded&&fire.id)fireCheck()},60000);
 
 /* ---------- phase 3: laundry room reports, packages left by couriers ---------- */
 // Turns on by itself once database update 6 has run; until then the Laundry tab stays hidden.

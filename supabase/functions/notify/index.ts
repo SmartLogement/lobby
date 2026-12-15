@@ -104,7 +104,13 @@ function rest(path: string, init: RequestInit = {}) {
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 const q = encodeURIComponent;
 
-type Msg = { title: string; body: string; url: string };
+// alarm: a fire alert. Phones keep it on screen until it's tapped and alert again even if an older one is showing.
+type Msg = { title: string; body: string; url: string; alarm?: boolean; tag?: string };
+// An urgent notice about a fire, but not an all clear, a planned test or a back to normal. app.js uses the same test.
+const FIRE_RE = /\b(fire|smoke|evacuat)|feu|incendie|fum[ée]e|[ée]vacu/i;
+const CALM_RE = /all clear|fin de l'alerte|\btests?\b|test prévu|false alarm|fausse alarme|back to normal|retour [àa] la normale/i;
+const isFire = (n: { urgent?: boolean | null; title?: string | null; body?: string | null }) =>
+  !!n.urgent && !CALM_RE.test(n.title ?? "") && FIRE_RE.test(`${n.title ?? ""} ${n.body ?? ""}`);
 const recent = (t?: string | null) => !!t && Date.now() - Date.parse(t) < 10 * 60 * 1000;
 const STAFF = "role=in.(staff,mgmt)";
 const when = (a: string, b?: string | null) => {
@@ -151,7 +157,9 @@ async function sendApple(s: { id: string; endpoint: string }, m: Msg) {
   const r = await fetch(`${host}/3/device/${tok}`, {
     method: "POST",
     headers: { authorization: "bearer " + await apnsToken(), "apns-topic": APNS.topic, "apns-push-type": "alert", "apns-priority": "10", "apns-expiration": String(Math.floor(Date.now() / 1000) + 86400), "content-type": "application/json" },
-    body: JSON.stringify({ aps: { alert: { title: String(m.title).slice(0, 120), body: String(m.body).slice(0, 300) }, sound: "default" }, url: m.url }),
+    // Fire alerts are "time-sensitive" so they break through a Focus that allows it. A true critical alert
+    // (rings on silent) needs Apple's approval and a special entitlement, which this app doesn't have.
+    body: JSON.stringify({ aps: { alert: { title: String(m.title).slice(0, 120), body: String(m.body).slice(0, 300) }, sound: "default", ...(m.alarm ? { "interruption-level": "time-sensitive", "thread-id": m.tag ?? "fire" } : {}) }, url: m.url }),
   });
   if (r.ok) return true;
   const why = await r.text();
@@ -165,7 +173,7 @@ async function sendTo(ids: string[], m: Msg) {
   if (!ids.length) return 0;
   const { pub, priv } = await vapidKeys();
   const subs = await (await rest(`push_subscriptions?user_id=in.(${ids.map(q).join(",")})&select=id,endpoint,p256dh,auth`)).json();
-  const payload = enc.encode(JSON.stringify({ title: String(m.title).slice(0, 120), body: String(m.body).slice(0, 300), url: m.url }));
+  const payload = enc.encode(JSON.stringify({ title: String(m.title).slice(0, 120), body: String(m.body).slice(0, 300), url: m.url, ...(m.alarm ? { alarm: true, tag: m.tag } : {}) }));
   let sent = 0;
   await Promise.all((subs as { id: string; endpoint: string; p256dh: string; auth: string }[]).map(async (s) => {
     try {
@@ -391,7 +399,7 @@ export async function handler(req: Request) {
       const fromStaff = me.some((x) => x.role === "staff" || x.role === "mgmt");
       ids = await people(fromStaff ? b : `${b}&${STAFF}`, uid);
       m = row.urgent
-        ? { title: row.title, body: row.body ?? "SmartLogement", url: APP + "#noticeboard" }
+        ? { title: row.title, body: row.body ?? "SmartLogement", url: APP + "#noticeboard", ...(isFire(row) ? { alarm: true, tag: "fire-" + row.id } : {}) }
         : { title: "New notice · Nouvel avis", body: row.title, url: APP + "#noticeboard" };
     } else if (body.kind === "repair") {
       if (!mine(row.updated_by, row.updated_at)) return json({ error: "not yours" }, 403);
