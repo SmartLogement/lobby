@@ -145,3 +145,14 @@ details summary{cursor:pointer;font-weight:700;padding:10px 0;min-height:44px}
 .mach.room{grid-column:1/-1;min-height:0}
 .mach:hover{filter:brightness(.98)}
 .pkimg{max-width:180px;margin-top:8px}
+/* fire alarm: full screen until the person stops it */
+.firesheet{position:fixed;inset:0;z-index:40;display:grid;place-items:center;padding:20px;background:#b3261e;color:#fff;animation:fireflash 1s steps(1) infinite}
+.firesheet[hidden]{display:none}
+.firesheet>div{width:min(520px,100%);display:grid;gap:14px;text-align:center}
+.firesheet .firetag{margin:0;font-weight:800;letter-spacing:.08em;text-transform:uppercase;font-size:1.1rem}
+.firesheet h2{margin:0;font-size:1.7rem;line-height:1.2;overflow-wrap:anywhere}
+.firesheet p{margin:0;white-space:pre-line;overflow-wrap:anywhere}
+.firesheet .note{color:#fff;opacity:.9}
+.firesheet .btn{background:#fff;color:#7a120d;font-size:1.15rem;font-weight:800;padding:18px;width:100%}
+@keyframes fireflash{50%{background:#7a120d}}
+@media (prefers-reduced-motion:reduce){.firesheet{animation:none}}

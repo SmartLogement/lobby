@@ -5,7 +5,10 @@ self.addEventListener("push",e=>{
   let d={};try{d=e.data?e.data.json():{}}catch(x){d={body:e.data?e.data.text():""}}
   const home=new URL("./",self.registration.scope).href;
   const url=typeof d.url==="string"&&d.url.startsWith(home)?d.url:home;
-  e.waitUntil(self.registration.showNotification(d.title||"SmartLogement",{body:d.body||"",icon:"icon-192.png",badge:"icon-192.png",data:{url}}));
+  const o={body:d.body||"",icon:"icon-192.png",badge:"icon-192.png",data:{url}};
+  // A fire alert stays on screen until it's tapped, alerts again even if an older one is showing, and buzzes long where the phone allows it.
+  if(d.alarm)Object.assign(o,{tag:typeof d.tag==="string"?d.tag:"fire",renotify:true,requireInteraction:true,silent:false,vibrate:[1000,300,1000,300,1000,300,1000,300,1000]});
+  e.waitUntil(self.registration.showNotification(d.title||"SmartLogement",o));
 });
 self.addEventListener("notificationclick",e=>{
   e.notification.close();const url=(e.notification.data&&e.notification.data.url)||new URL("./",self.registration.scope).href;
