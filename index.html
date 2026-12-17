@@ -68,11 +68,11 @@
       <p class="msg" id="pMsg" role="status"></p>
     </form>
   </div>
-  <h2 style="margin-top:36px" id="haveH" data-t="haveAcct">Already joined on another phone?</h2>
-  <p class="note" id="signInP" data-t="signInNote">Sign in once on this phone to see your building's packages and notices.</p>
+  <h2 style="margin-top:36px" id="haveH" hidden data-t="haveAcct">Already joined on another phone?</h2>
+  <p class="note" id="signInP" hidden data-t="signInNote">Sign in once on this phone to see your building's packages and notices.</p>
   <button class="btn google" id="googleBtn" type="button" hidden data-t="google">Continue with Google</button>
   <p class="or" id="orLine" hidden data-t="or">or</p>
-  <form id="emailForm" novalidate>
+  <form id="emailForm" hidden novalidate>
     <label for="email" data-t="email">Email</label>
     <input id="email" type="email" autocomplete="email" inputmode="email">
     <button class="btn" type="submit" data-t="sendLink">Email me a sign-in link</button>
@@ -411,6 +411,6 @@
 
 <script src="config.js?v=16"></script>
 <script src="vendor/supabase-2.119.2.js"></script>
-<script src="app.js?v=20"></script>
+<script src="app.js?v=21"></script>
 </body>
 </html>

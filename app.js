@@ -49,7 +49,7 @@ async function afterAuth(session){
   if(!u){uid=null;teardown();
     // Scanned the poster: make an account on this phone without asking for an email.
     if(savedCode()&&!anonTried){anonTried=true;show("sLoading");texts();const r=await sb.auth.signInAnonymously();if(!r.error)return;console.error(r.error);$("codeMsg").className="msg err";$("codeMsg").textContent=t("anonFailed")+det(r.error)}
-    $("googleBtn").hidden=!CFG.google||NATIVE;$("orLine").hidden=!CFG.google||NATIVE;$("emailForm").hidden=NATIVE;$("haveH").hidden=NATIVE;$("signInP").hidden=NATIVE;if(!$("aCode").value)$("aCode").value=savedCode();show("sAuth");texts();return}
+    $("googleBtn").hidden=!CFG.google||NATIVE;$("orLine").hidden=!CFG.google||NATIVE;$("emailForm").hidden=true;$("haveH").hidden=true;$("signInP").hidden=true;if(!$("aCode").value)$("aCode").value=savedCode();show("sAuth");texts();return}
   if(u.id===uid&&(loaded||busy===u.id))return;
   busy=u.id;try{await loadMe(u)}finally{busy=null}
 }
