@@ -357,18 +357,28 @@ const URG=[
   {k:"power",title:"Power cut · Panne de courant",body:"There's a power cut in the building. We'll send an update when it's back.\nIl y a une panne de courant dans l'immeuble. Nous vous aviserons quand il sera rétabli.",en:"Power cut",fr:"Panne de courant"},
   {k:"normal",title:"Back to normal · Retour à la normale",body:"Everything is working again. Thank you for your patience.\nTout fonctionne de nouveau. Merci de votre patience."}
 ];
-const REPS=["","1week","1month","3month","6month","1year"],FORS=["both","staff","mgmt"],RP_OPEN=["new","received","scheduled"];
-const more={repairs:new Map(),entries:new Map(),jobs:new Map(),info:null,ready:{rp:false,en:false,jobs:false,info:false,urg:false},photos:new Map(),rpTab:"open",urgSeen:new Set(),urgHideAt:ls.get("sl.urgHideAt",0)};
-function moreClear(){more.repairs.clear();more.entries.clear();more.jobs.clear();more.info=null;more.ready={rp:false,en:false,jobs:false,info:false,urg:false};more.urgSeen.clear()}
+Object.assign(T.en,{rep_days:"On set days of the week",jobDays:"On these days",jobHour:"Reminder at",jobBefore:"On",bef_0:"The day it's due",bef_1:"The day before",
+  jobDaysErr:"Pick at least one day.",jobEvery:"Every {d}",jobRemAt:"reminder {h}",jobRemBefore:"reminder {h} the day before",
+  jobBins:"Garbage bins? Fill this in for me",binsTitle:"Take the garbage bins out",binsDetails:"Bring them back in after the pickup.",binsPick:"Now pick the pickup days.",
+  jobRemNote2:"Each job reminds at the time you pick, on the day or the evening before. Jobs on set days remind once and move to the next day; other jobs remind every day until marked done."});
+Object.assign(T.fr,{rep_days:"Certains jours de la semaine",jobDays:"Ces jours-là",jobHour:"Rappel à",jobBefore:"Le",bef_0:"Jour même",bef_1:"La veille",
+  jobDaysErr:"Choisissez au moins un jour.",jobEvery:"Chaque {d}",jobRemAt:"rappel {h}",jobRemBefore:"rappel la veille à {h}",
+  jobBins:"Les poubelles? Remplir pour moi",binsTitle:"Sortir les bacs à ordures",binsDetails:"Les rentrer après la collecte.",binsPick:"Choisissez maintenant les jours de collecte.",
+  jobRemNote2:"Chaque tâche envoie un rappel à l'heure choisie, le jour même ou la veille. Les tâches à jours fixes rappellent une fois puis passent au jour suivant; les autres rappellent chaque jour jusqu'à ce qu'elles soient faites."});
+const REPS=["","days","1week","1month","3month","6month","1year"],FORS=["both","staff","mgmt"],RP_OPEN=["new","received","scheduled"];
+const more={repairs:new Map(),entries:new Map(),jobs:new Map(),info:null,ready:{rp:false,en:false,jobs:false,info:false,urg:false,jobs2:false},photos:new Map(),rpTab:"open",urgSeen:new Set(),urgHideAt:ls.get("sl.urgHideAt",0)};
+function moreClear(){more.repairs.clear();more.entries.clear();more.jobs.clear();more.info=null;more.ready={rp:false,en:false,jobs:false,info:false,urg:false,jobs2:false};more.urgSeen.clear()}
 async function moreLoad(bid){
   const since=new Date(Date.now()-60*864e5).toISOString(),staff=isStaff();
-  const [rp,en,jb,inf,urg]=await Promise.all([
+  const [rp,en,jb,inf,urg,jb2]=await Promise.all([
     sb.from("repairs").select("*").eq("building_id",bid).or("status.in.(new,received,scheduled),updated_at.gt."+since).order("created_at",{ascending:false}).limit(300),
     sb.from("entry_notices").select("*").eq("building_id",bid).order("starts_at",{ascending:false}).limit(200),
     staff?sb.from("jobs").select("*").eq("building_id",bid).order("next_due",{ascending:true}).limit(300):Promise.resolve({data:[],error:{message:"not staff"}}),
     sb.from("building_info").select("*").eq("building_id",bid).limit(1),
-    sb.from("notices").select("id,urgent").eq("building_id",bid).limit(1)]);
-  more.ready={rp:!rp.error,en:!en.error,jobs:!jb.error,info:!inf.error,urg:!urg.error};
+    sb.from("notices").select("id,urgent").eq("building_id",bid).limit(1),
+    // Weekday jobs and reminder times need database update 10.
+    staff?sb.from("jobs").select("id,weekdays,remind_hour,remind_days_before").eq("building_id",bid).limit(1):Promise.resolve({error:{message:"not staff"}})]);
+  more.ready={rp:!rp.error,en:!en.error,jobs:!jb.error,info:!inf.error,urg:!urg.error,jobs2:!jb2.error};
   more.repairs=new Map((rp.data||[]).map(x=>[x.id,x]));more.entries=new Map((en.data||[]).map(x=>[x.id,x]));more.jobs=new Map((jb.data||[]).map(x=>[x.id,x]));
   more.info=inf.data&&inf.data[0]||null;
   for(const n of data.notices.values())if(n.urgent)more.urgSeen.add(n.id);
@@ -384,7 +394,12 @@ function moreRealtime(ch,bid){
   if(more.ready.jobs)ch.on("postgres_changes",{event:"*",schema:"public",table:"jobs",filter:f},up(more.jobs));
   if(more.ready.info)ch.on("postgres_changes",{event:"*",schema:"public",table:"building_info",filter:f},pl=>{if(pl.eventType!=="DELETE"){more.info=pl.new;if(me.role==="mgmt"&&document.activeElement!==$("infoEn")&&document.activeElement!==$("infoFr")){$("infoEn").value=pl.new.body_en;$("infoFr").value=pl.new.body_fr}}render()});
 }
-const repLabel=j=>{if(!j.repeat_every)return t("rep_");const k="rep_"+j.repeat_every+j.repeat_unit;return T[lang][k]||T.en[k]||(j.repeat_every+" × "+j.repeat_unit)};
+const DOW=[1,2,3,4,5,6,0],dowName=(d,w)=>new Date(Date.UTC(2026,0,4+d)).toLocaleDateString(loc(),{weekday:w||"short",timeZone:"UTC"});
+const hourName=h=>new Date(2000,0,1,h).toLocaleTimeString(loc(),{hour:"numeric",minute:"2-digit"});
+// First date on or after the given day (YYYY-MM-DD) that falls on one of the weekdays.
+const onWeekday=(d,days)=>{for(let i=0;i<7;i++){const x=new Date(Date.parse(d+"T12:00:00Z")+i*864e5);if(days.includes(x.getUTCDay()))return x.toISOString().slice(0,10)}return d};
+const remLabel=j=>j.remind_hour==null?"":t(j.remind_days_before?"jobRemBefore":"jobRemAt",{h:hourName(j.remind_hour)});
+const repLabel=j=>{if(j.weekdays&&j.weekdays.length)return t("jobEvery",{d:DOW.filter(d=>j.weekdays.includes(d)).map(d=>dowName(d)).join(", ")});if(!j.repeat_every)return t("rep_");const k="rep_"+j.repeat_every+j.repeat_unit;return T[lang][k]||T.en[k]||(j.repeat_every+" × "+j.repeat_unit)};
 const todayD=()=>new Date().toLocaleDateString("en-CA",{timeZone:"America/Toronto"});
 const busyIn=id=>{const a=document.activeElement;return a&&a!==document.body&&$(id).contains(a)};
 const tfmt=x=>new Date(x).toLocaleString(loc(),{weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});
@@ -457,7 +472,7 @@ function moreRender(){
   if(more.ready.jobs&&staff&&!busyIn("jobList")){
     const js=[...more.jobs.values()],open=js.filter(j=>!j.done).sort((a,b)=>a.next_due.localeCompare(b.next_due)),fin=js.filter(j=>j.done).sort((a,b)=>ms(b.last_done_at)-ms(a.last_done_at));
     const row=j=>{const st=j.next_due<td?"late":j.next_due===td?"today":"soon";const rep=repLabel(j);
-      return`<li><span class="unit job ${st}">${esc(t(st==="late"?"jobLate":st==="today"?"jobToday":"jobSoon"))}</span><div><strong>${esc(j.title)}</strong><div class="sub">${esc(t("jobDueOn",{d:dfmt(j.next_due)}))} · ${esc(rep)} · ${esc(t("for_"+j.for_role))}${j.last_done_at?" · "+esc(t("jobLast",{t:ago(j.last_done_at)})):""}</div>${j.details?`<div class="sub">${esc(j.details)}</div>`:""}</div><div class="row">${j.done?"":`<button class="btn" type="button" data-jobdone="${esc(j.id)}">${esc(t("jobDoneBtn"))}</button>`}${me.role==="mgmt"?`<button class="linkbtn" type="button" data-jobdel="${esc(j.id)}">${esc(t("remove"))}</button>`:""}</div></li>`};
+      return`<li><span class="unit job ${st}">${esc(t(st==="late"?"jobLate":st==="today"?"jobToday":"jobSoon"))}</span><div><strong>${esc(j.title)}</strong><div class="sub">${esc(t("jobDueOn",{d:dfmt(j.next_due)}))} · ${esc(rep)} · ${esc(t("for_"+j.for_role))}${j.done?"":remLabel(j)?" · "+esc(remLabel(j)):""}${j.last_done_at?" · "+esc(t("jobLast",{t:ago(j.last_done_at)})):""}</div>${j.details?`<div class="sub">${esc(j.details)}</div>`:""}</div><div class="row">${j.done?"":`<button class="btn" type="button" data-jobdone="${esc(j.id)}">${esc(t("jobDoneBtn"))}</button>`}${me.role==="mgmt"?`<button class="linkbtn" type="button" data-jobdel="${esc(j.id)}">${esc(t("remove"))}</button>`:""}</div></li>`};
     $("jobList").innerHTML=open.length?open.map(row).join(""):`<li class="sub" style="display:block">${esc(t("jobNoneDue"))}</li>`;
     $("jobDoneList").innerHTML=fin.map(row).join("");
     const due=open.filter(j=>j.next_due<=td).length;$("cntJobs").textContent=due?"("+due+")":""}
@@ -469,7 +484,14 @@ function moreRender(){
     $("infoForm").hidden=me.role!=="mgmt"}
 }
 function fillMore(){
-  $("jobRep").innerHTML=REPS.map(r=>`<option value="${r}">${esc(t("rep_"+r))}</option>`).join("");if(!$("jobRep").dataset.set){$("jobRep").value="1month";$("jobRep").dataset.set="1"}
+  const rv=$("jobRep").value;$("jobRep").innerHTML=REPS.map(r=>`<option value="${r}">${esc(t("rep_"+r))}</option>`).join("");if(!$("jobRep").dataset.set){$("jobRep").value="1month";$("jobRep").dataset.set="1"}else $("jobRep").value=rv;
+  const on=new Set([...$("jobDays").querySelectorAll("[aria-pressed=true]")].map(b=>+b.dataset.dow));
+  $("jobDays").innerHTML=DOW.map(d=>`<button type="button" data-dow="${d}" aria-pressed="${on.has(d)}" aria-label="${esc(dowName(d,"long"))}">${esc(dowName(d))}</button>`).join("");
+  const hv=$("jobHour").value||"8";$("jobHour").innerHTML=Array.from({length:24},(_,h)=>`<option value="${h}">${esc(hourName(h))}</option>`).join("");$("jobHour").value=hv;
+  const bv=$("jobBefore").value||"0";$("jobBefore").innerHTML=[0,1].map(b=>`<option value="${b}">${esc(t("bef_"+b))}</option>`).join("");$("jobBefore").value=bv;
+  if(!more.ready.jobs2)$("jobRep").querySelector('option[value="days"]')?.remove();
+  $("jobWhenWrap").hidden=$("jobBins").hidden=!more.ready.jobs2;if(!$("jobRep").value&&rv==="days")$("jobRep").value="1week";jobFormSync();
+  const nt=$("jobForm").querySelector(".note");nt.dataset.t=more.ready.jobs2?"jobRemNote2":"jobRemNote";nt.textContent=t(nt.dataset.t);
   const fv=$("jobFor").value;$("jobFor").innerHTML=FORS.map(r=>`<option value="${r}">${esc(t("for_"+r))}</option>`).join("");if(fv)$("jobFor").value=fv;
   $("urgPresets").innerHTML=URG.map((p,i)=>`<button class="btn ${p.k==="check"?"urg":"ghost"} preset" type="button" data-urg="${i}">${esc(p[lang]||p.title)}</button>`).join("")}
 
@@ -495,11 +517,23 @@ $("enForm").addEventListener("submit",async e=>{e.preventDefault();const m=$("en
   if(ok(r)){more.entries.set(r.data.id,r.data);notify("entry",r.data.id);render();m.className="msg";m.textContent=t("enSent",{u});["enUnit","enDate","enFrom","enTo","enReason"].forEach(i=>$(i).value="")}});
 async function answerEntry(id,ans,note){const r=await sb.rpc("answer_entry",{notice:id,ans,note:note||null});if(!ok(r))return;
   const x=more.entries.get(id);if(x)more.entries.set(id,{...x,answer:ans,answer_note:note||null,answered_by:uid,answered_at:new Date().toISOString()});notify("entry",id);render()}
-$("jobForm").addEventListener("submit",async e=>{e.preventDefault();const m=$("jobMsg"),ti=$("jobTitle").value.trim(),due=$("jobDue").value,rep=$("jobRep").value;m.className="msg err";
+function jobFormSync(){const days=$("jobRep").value==="days";$("jobDaysWrap").hidden=!days;$("jobDueWrap").hidden=days}
+$("jobRep").addEventListener("change",jobFormSync);
+$("jobDays").addEventListener("click",e=>{const b=e.target.closest("[data-dow]");if(b)b.setAttribute("aria-pressed",b.getAttribute("aria-pressed")!=="true")});
+$("jobBins").addEventListener("click",()=>{$("jobTitle").value=t("binsTitle");$("jobDetails").value=t("binsDetails");$("jobRep").value="days";$("jobHour").value="20";$("jobBefore").value="1";$("jobFor").value="staff";jobFormSync();
+  $("jobMsg").className="msg";$("jobMsg").textContent=t("binsPick");const b=$("jobDays").querySelector("button");if(b)b.focus()});
+$("jobForm").addEventListener("submit",async e=>{e.preventDefault();const m=$("jobMsg"),ti=$("jobTitle").value.trim(),rep=$("jobRep").value,days=rep==="days";m.className="msg err";
+  const wd=[...$("jobDays").querySelectorAll("[aria-pressed=true]")].map(b=>+b.dataset.dow).sort();
+  if(days&&!wd.length){m.textContent=t("jobDaysErr");return}
+  // A job reminded the day before starts tomorrow at the earliest: today's reminder already went by.
+  const before=more.ready.jobs2&&$("jobBefore").value==="1",from=before?new Date(Date.parse(todayD()+"T12:00:00Z")+864e5).toISOString().slice(0,10):todayD();
+  const due=days?onWeekday(from,wd):$("jobDue").value;
   if(!ti||!due){m.textContent=t("jobErr");return}
-  const mm=/^(\d+)(day|week|month|year)$/.exec(rep);
-  const r=await sb.from("jobs").insert({building_id:me.building_id,title:ti,details:$("jobDetails").value.trim()||null,next_due:due,repeat_every:mm?+mm[1]:null,repeat_unit:mm?mm[2]:null,for_role:$("jobFor").value||"both",created_by:uid}).select().single();
-  if(ok(r)){more.jobs.set(r.data.id,r.data);render();m.className="msg";m.textContent=t("jobAdded");["jobTitle","jobDetails","jobDue"].forEach(i=>$(i).value="")}});
+  const mm=days?[0,1,"week"]:/^(\d+)(day|week|month|year)$/.exec(rep);
+  const row={building_id:me.building_id,title:ti,details:$("jobDetails").value.trim()||null,next_due:due,repeat_every:mm?+mm[1]:null,repeat_unit:mm?mm[2]:null,for_role:$("jobFor").value||"both",created_by:uid};
+  if(more.ready.jobs2)Object.assign(row,{weekdays:days?wd:null,remind_hour:+$("jobHour").value||0,remind_days_before:+$("jobBefore").value||0});
+  const r=await sb.from("jobs").insert(row).select().single();
+  if(ok(r)){more.jobs.set(r.data.id,r.data);render();m.className="msg";m.textContent=t("jobAdded");["jobTitle","jobDetails","jobDue"].forEach(i=>$(i).value="");$("jobDays").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed","false"))}});
 $("infoForm").addEventListener("submit",async e=>{e.preventDefault();const m=$("infoMsg");
   const row={building_id:me.building_id,body_en:$("infoEn").value.slice(0,8000),body_fr:$("infoFr").value.slice(0,8000),updated_by:uid,updated_at:new Date().toISOString()};
   const r=await sb.from("building_info").upsert(row).select().single();if(ok(r)){more.info=r.data;render();m.className="msg";m.textContent=t("infoSaved")}});
