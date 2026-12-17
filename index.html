@@ -277,10 +277,21 @@
         <input id="jobTitle" maxlength="120" autocomplete="off">
         <label for="jobDetails"><span data-t="details" style="font-weight:700;color:inherit">Details</span> <span data-t="optional">optional</span></label>
         <textarea id="jobDetails" maxlength="1000"></textarea>
-        <label for="jobDue" data-t="jobDue">Next due</label>
-        <input id="jobDue" type="date">
+        <button class="linkbtn" type="button" id="jobBins" data-t="jobBins" hidden>Garbage bins? Fill this in for me</button>
         <label for="jobRep" data-t="jobRep">Repeats</label>
         <select id="jobRep"></select>
+        <div id="jobDaysWrap" hidden>
+          <label id="jobDaysL" data-t="jobDays">On these days</label>
+          <div class="seg" id="jobDays" role="group" aria-labelledby="jobDaysL"></div>
+        </div>
+        <div id="jobDueWrap">
+          <label for="jobDue" data-t="jobDue">Next due</label>
+          <input id="jobDue" type="date">
+        </div>
+        <div class="two" id="jobWhenWrap" hidden>
+          <div><label for="jobHour" data-t="jobHour">Reminder at</label><select id="jobHour"></select></div>
+          <div><label for="jobBefore" data-t="jobBefore">On</label><select id="jobBefore"></select></div>
+        </div>
         <label for="jobFor" data-t="jobFor">Remind</label>
         <select id="jobFor"></select>
         <button class="btn" type="submit" data-t="jobAdd">Add the job</button>
@@ -400,6 +411,6 @@
 
 <script src="config.js?v=16"></script>
 <script src="vendor/supabase-2.119.2.js"></script>
-<script src="app.js?v=19"></script>
+<script src="app.js?v=20"></script>
 </body>
 </html>

@@ -11,8 +11,9 @@
 //   courier  -> no sign-in: a delivery person scanned the lobby poster; logs the package with its photo
 //               and notifies that unit (limited per phone, per unit and per building)
 //   delete_me -> the signed-in person deletes their own account
-//   due      -> once a day, called by the database: jobs that are due, to management and the concierge;
-//               also forgets the phones of people who were removed
+//   due      -> every hour, called by the database: jobs whose reminder time has come (on the day or the
+//               evening before), to management and the concierge; once a day also forgets the phones
+//               of people who were removed
 //   escalate -> every 5 minutes, called by the database: repair reports nobody acknowledged in time
 //               (an hour by default) go to management, once each; outside quiet hours unless major
 // Notification keys: the VAPID_PUBLIC_KEY and VAPID_PRIVATE_JWK secrets if they're set; otherwise the
@@ -194,29 +195,80 @@ const people = async (filter: string, not?: string) =>
   ((await (await rest(`members?${filter}&approved=is.true&select=user_id`)).json()) as { user_id: string }[])
     .map((m) => m.user_id).filter((x) => x !== not);
 
-// Once a day (called by the database's scheduler): remind staff about jobs that are due.
-// Each job is reminded at most once a day, so extra calls do nothing.
+// Every hour (called by the database's scheduler): remind staff about jobs that are due.
+// Each job has its own reminder hour in the building's time zone (8 AM unless set), on the day it's due
+// or the day before. Ordinary jobs remind again each day at that hour until marked done. Jobs on set
+// weekdays (garbage bins on Tuesday and Thursday) remind once, and a missed day moves on to the next one.
+// A job is reminded at most once a day, so extra calls do nothing.
+type Job = { id: string; building_id: string; title: string; next_due: string; for_role: string; weekdays: number[] | null;
+  remind_hour: number | null; remind_days_before: number | null; reminded_on: string | null };
+const addDays = (d: string, n: number) => new Date(Date.parse(d + "T12:00:00Z") + n * 864e5).toISOString().slice(0, 10);
+const dow = (d: string) => new Date(d + "T12:00:00Z").getUTCDay();
+// First date on or after d that falls on one of the weekdays.
+export const onWeekday = (d: string, days: number[]) => { for (let i = 0; i < 7; i++) { const x = addDays(d, i); if (days.includes(dow(x))) return x; } return d; };
+const dayName = (d: string, l: string) => new Date(d + "T12:00:00Z").toLocaleDateString(l, { timeZone: "UTC", weekday: "long", month: "long", day: "numeric" });
+function localNow(tz: string) {
+  const f = (z: string) => {
+    const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: z, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23" })
+      .formatToParts(new Date()).map((x) => [x.type, x.value]));
+    return { day: `${p.year}-${p.month}-${p.day}`, hour: Number(p.hour) % 24 };
+  };
+  try { return f(tz || "America/Toronto"); } catch { return f("America/Toronto"); }
+}
+// Whether a job's reminder is due now, given the building's date and hour.
+export function remindNow(j: Job, day: string, hour: number) {
+  if (j.reminded_on && j.reminded_on >= day) return false;
+  const h = j.remind_hour ?? 8, on = addDays(j.next_due, -(j.remind_days_before ?? 0));
+  if (hour < h) return false;
+  return j.weekdays?.length ? day === on : day >= on;
+}
 async function runDue() {
-  const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
-  const jobs = await (await rest(`jobs?done=is.false&next_due=lte.${today}&or=(reminded_on.is.null,reminded_on.lt.${today})&select=id,building_id,title,next_due,for_role`)).json() as
-    { id: string; building_id: string; title: string; next_due: string; for_role: string }[];
-  let sent = 0;
-  const groups = new Map<string, typeof jobs>();
-  for (const j of jobs) { const k = j.building_id + "|" + j.for_role; groups.set(k, [...(groups.get(k) ?? []), j]); }
+  const blds = (await (await rest("buildings?select=id,time_zone")).json()) as { id: string; time_zone: string | null }[];
+  const tz = new Map((Array.isArray(blds) ? blds : []).map((b) => [b.id, b.time_zone ?? ""]));
+  const soon = addDays(new Date().toISOString().slice(0, 10), 2);
+  let jobs = await (await rest(`jobs?done=is.false&next_due=lte.${soon}&select=id,building_id,title,next_due,for_role,weekdays,remind_hour,remind_days_before,reminded_on`)).json() as Job[];
+  // Before update 10 the reminder columns don't exist yet: fall back to the old once-a-day list.
+  if (!Array.isArray(jobs)) jobs = ((await (await rest(`jobs?done=is.false&next_due=lte.${soon}&select=id,building_id,title,next_due,for_role,reminded_on`)).json()) ?? []) as Job[];
+  let sent = 0, moved = 0;
+  const groups = new Map<string, { j: Job; day: string }[]>();
+  for (const j of Array.isArray(jobs) ? jobs : []) {
+    const { day, hour } = localNow(tz.get(j.building_id) ?? "");
+    // A weekday job whose day went by without being marked done moves on to its next weekday.
+    if (j.weekdays?.length && j.next_due < day) {
+      const next = onWeekday(day, j.weekdays);
+      const r = await rest(`jobs?id=eq.${q(j.id)}&next_due=eq.${j.next_due}&done=is.false`, { method: "PATCH", body: JSON.stringify({ next_due: next }) });
+      if (!r.ok) continue;
+      j.next_due = next; moved++;
+    }
+    if (!remindNow(j, day, hour)) continue;
+    const k = j.building_id + "|" + j.for_role;
+    groups.set(k, [...(groups.get(k) ?? []), { j, day }]);
+  }
   for (const [k, list] of groups) {
     const [b, role] = k.split("|");
     const roles = role === "both" ? STAFF : `role=eq.${q(role)}`;
     const ids = await people(`building_id=eq.${q(b)}&${roles}`);
-    const late = list.filter((j) => j.next_due < today).length;
+    const late = list.filter((x) => x.j.next_due < x.day).length;
+    const tmrw = (x: { j: Job; day: string }) => x.j.next_due > x.day;
+    const one = list.length === 1 ? list[0] : null;
     sent += await sendTo(ids, {
-      title: list.length === 1 ? `Job due · Tâche à faire: ${list[0].title}` : `${list.length} jobs due · ${list.length} tâches à faire`,
-      body: list.map((j) => j.title).join(", ") + (late ? ` (${late} late · ${late} en retard)` : ""),
+      title: one
+        ? (tmrw(one) ? `Tomorrow · Demain: ${one.j.title}` : `Job due · Tâche à faire: ${one.j.title}`)
+        : `${list.length} jobs due · ${list.length} tâches à faire`,
+      body: one && tmrw(one)
+        ? `Due ${dayName(one.j.next_due, "en-CA")} · Prévu ${dayName(one.j.next_due, "fr-CA")}`
+        : list.map((x) => x.j.title + (tmrw(x) ? " (tomorrow · demain)" : "")).join(", ") + (late ? ` (${late} late · ${late} en retard)` : ""),
       url: APP + "#jobs",
     });
-    await rest(`jobs?id=in.(${list.map((j) => q(j.id)).join(",")})`, { method: "PATCH", body: JSON.stringify({ reminded_on: today }) });
+    for (const { j, day } of list) await rest(`jobs?id=eq.${q(j.id)}`, { method: "PATCH", body: JSON.stringify({ reminded_on: day }) });
   }
-  await rest(`courier_hits?at=lt.${new Date(Date.now() - 3 * 864e5).toISOString()}`, { method: "DELETE" });
-  return json({ jobs: jobs.length, sent, cleaned: await cleanSubs() });
+  // Housekeeping once a day (around 3 AM Montreal time), not every hour.
+  let cleaned = 0;
+  if (localNow("America/Toronto").hour === 3) {
+    await rest(`courier_hits?at=lt.${new Date(Date.now() - 3 * 864e5).toISOString()}`, { method: "DELETE" });
+    cleaned = await cleanSubs();
+  }
+  return json({ jobs: Array.isArray(jobs) ? jobs.length : 0, moved, sent, cleaned });
 }
 
 // Every 5 minutes (called by the database's scheduler): a report still "New" and not acknowledged
