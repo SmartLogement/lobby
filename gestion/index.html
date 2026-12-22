@@ -3,18 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SmartLogement pour gestionnaires</title>
-<meta name="claude:search" content="Landing page for building managers about SmartLogement, an app for apartment buildings. It has a 30-second video, app screens, the main benefits, a free 30-day trial offer, and a phone number and email address to ask for a demonstration, in French or English. Green and cardboard-brown look. Also called a sales page or product page.">
-<meta name="description" content="Réparations, entretien, avis et colis : toute la gestion de votre immeuble dans une seule appli, en français et en anglais. Essai gratuit de 30 jours dans un immeuble.">
+<title>SmartLogement</title>
+<meta name="claude:search" content="Bilingual marketing website for SmartLogement, a bilingual app for property managers and condo boards. It explains how a building gets on board in a day with a lobby QR code, shows the app's features with screenshots and a short video, offers a free 30-day pilot, introduces the founder and has a contact form. Forest green and cardboard-brown look with a French and English toggle. Also called a company website or landing page.">
+<meta name="description" content="SmartLogement, pour les gestionnaires et les syndicats de copropriété : réparations, entretien, avis, colis et alertes dans une seule appli, en français et en anglais. Essai gratuit de 30 jours dans un de vos immeubles.">
 <meta name="theme-color" content="#2f7d5f">
 <link rel="icon" href="../icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@700&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light;--green:#2f7d5f;--kraft:#e3c294;--tape:#c9a46e;--label:#fffdf8;--ink:#1d1915;--muted:#655c55;--line:#e6dfd9}
+:root{color-scheme:light;--green:#2f7d5f;--deep:#1f5f47;--kraft:#e3c294;--tape:#c9a46e;--label:#fffdf8;--pin:#fff3c4;--brown:#3a2810;--ink:#1d1915;--muted:#655c55;--line:#e6dfd9}
 *{box-sizing:border-box;min-width:0}
 html[data-l=fr] [lang=en],html[data-l=en] body [lang=fr]{display:none!important}
+html{scroll-padding-top:76px;scroll-behavior:smooth}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 body{margin:0;background:#fff;color:var(--ink);font:17px/1.55 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3,.logo{font-family:"Archivo Narrow","Arial Narrow",system-ui,sans-serif;font-weight:700;line-height:1.08;margin:0;text-wrap:balance}
 p{margin:0}
@@ -22,191 +24,318 @@ img,video{display:block;max-width:100%}
 a{color:inherit}
 :focus-visible{outline:3px solid #ffd84a;outline-offset:3px}
 .in{max-width:1160px;margin:auto;padding-inline:max(5vw,18px)}
+h2{font-size:clamp(32px,4vw,44px)}
+h3{font-size:27px;color:var(--green)}
+.lead{margin-top:14px;font-size:19px;color:var(--muted);max-width:36em}
+
+/* Top bar */
+.nav{position:sticky;top:0;z-index:5;background:var(--green);color:#fff;box-shadow:0 1px 0 #ffffff26}
+.bar{display:flex;align-items:center;gap:10px 14px;padding-block:12px}
+.logo{display:flex;align-items:center;gap:12px;font-size:25px;margin-right:auto;text-decoration:none;color:#fff}
+.links{display:flex;gap:2px;flex-wrap:nowrap}
+.links a{color:#fff;text-decoration:none;font-weight:700;padding:10px 9px;white-space:nowrap;border-radius:10px;opacity:.9}
+.links a:hover{background:#ffffff1f;opacity:1}
+.pill{min-height:44px;padding:0 16px;border:1.5px solid #ffffff99;border-radius:99px;background:none;color:#fff;font:inherit;cursor:pointer;display:inline-flex;align-items:center;text-decoration:none;white-space:nowrap}
+.pill:hover{background:#ffffff1f}
+.pill.solid{background:var(--label);color:var(--deep);border-color:var(--label);font-weight:700}
+@media(max-width:1180px){.links{display:none}}
+
+/* Hero */
 .top{background:var(--green);color:#fff}
-.bar{display:flex;align-items:center;gap:12px;padding-block:18px}
-.logo{display:flex;align-items:center;gap:12px;font-size:25px;margin-right:auto}
-.bar button{min-height:44px;padding:0 16px;border:1.5px solid #ffffff99;border-radius:99px;background:none;color:#fff;font:inherit;cursor:pointer}
-.bar button:hover{background:#ffffff1f}
 .hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:40px}
-.say{padding-block:clamp(28px,6vw,84px) 72px}
+.say{padding-block:clamp(24px,5vw,72px) 64px}
 h1{font-size:clamp(42px,6.2vw,72px)}
 .say p{margin-top:22px;font-size:20px;color:#e2f0ea;max-width:31em}
 .say .offer{color:#fff}
-.say .mail{margin-top:16px;font-size:17px}
 .acts{display:flex;flex-wrap:wrap;gap:12px;margin-top:30px}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:54px;padding:10px 22px;border-radius:12px;border:2px solid #fff;background:#fff;color:#1f5f47;font:inherit;font-weight:700;text-decoration:none;cursor:pointer}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:54px;padding:10px 22px;border-radius:12px;border:2px solid #fff;background:#fff;color:var(--deep);font:inherit;font-weight:700;text-decoration:none;cursor:pointer}
 .btn.alt{background:none;color:#fff}
+.btn.green{background:var(--green);border-color:var(--green);color:#fff}
 .btn:hover{filter:brightness(.95)}
 .phones{position:relative;min-height:clamp(420px,46vw,560px)}
 .phones img{position:absolute;height:auto;filter:drop-shadow(0 14px 22px #0d2b2059)}
 .phones .back{width:52%;right:0;top:0}
 .phones .front{width:60%;left:0;top:44px}
 .clip{position:absolute;inset:0;overflow:hidden}
+
+/* Getting started */
+.how{background:var(--pin);padding-block:clamp(48px,7vw,88px)}
+.steps{list-style:none;margin:36px 0 0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px;counter-reset:s}
+.steps li{counter-increment:s;background:var(--label);border-radius:14px;padding:24px 22px;box-shadow:0 6px 18px #3a28101f}
+.steps li::before{content:counter(s);display:grid;place-items:center;width:44px;height:44px;border-radius:99px;background:var(--green);color:#fff;font:700 22px "Archivo Narrow",sans-serif;margin-bottom:14px}
+.steps b{display:block;font-size:19px;margin-bottom:4px}
+
+/* Video */
 .film{background:linear-gradient(var(--tape),var(--tape)) center/100% 64px no-repeat var(--kraft);padding-block:clamp(36px,5vw,64px)}
-.film h2{text-align:center;margin-bottom:24px;color:#3a2810}
-.film p{text-align:center;margin-top:16px;font-size:15px;color:#3a2810}
+.film h2{text-align:center;margin-bottom:24px;color:var(--brown)}
+.film p{text-align:center;margin-top:16px;font-size:15px;color:var(--brown)}
 .player{position:relative;width:100%;max-width:980px;margin:auto}
-#play{position:absolute;inset:0;margin:auto;width:max-content;height:76px;display:flex;align-items:center;gap:16px;padding:0 28px;border:0;border-radius:99px;background:var(--label);color:#1f5f47;font:inherit;font-size:20px;font-weight:700;cursor:pointer;box-shadow:0 6px 22px #0d2b2080}
+#play{position:absolute;inset:0;margin:auto;width:max-content;height:76px;display:flex;align-items:center;gap:16px;padding:0 28px;border:0;border-radius:99px;background:var(--label);color:var(--deep);font:inherit;font-size:20px;font-weight:700;cursor:pointer;box-shadow:0 6px 22px #0d2b2080}
 @media(min-width:761px){#play{inset:auto auto 20% 6%}}
 #play[hidden]{display:none}
 .film video{width:100%;aspect-ratio:16/9;border-radius:14px;background:#33875c;box-shadow:0 10px 28px #3a281040}
+
+/* Features */
 .do{padding-block:clamp(48px,7vw,88px)}
-h2{font-size:clamp(32px,4vw,44px)}
 .big{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px;margin-top:36px}
 .shot{border:1px solid var(--line);border-radius:12px;overflow:hidden}
 .shot img{width:100%;height:auto}
-h3{font-size:27px;color:var(--green)}
 .big h3{margin:20px 0 8px}
 .more{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px;margin-top:44px;padding-top:36px;border-top:1px solid var(--line)}
 .more h3{font-size:23px;margin-bottom:6px}
-.easy{background:#fff3c4;padding-block:clamp(44px,6vw,72px)}
-.easy .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:40px}
-.easy ul{list-style:none;margin:0;padding:0}
-.easy li{padding:16px 0;border-top:1px solid #d9c98a}
-.easy li:first-child{border:0;padding-top:4px}
-.easy b{display:block;font-size:19px}
+
+/* Pilot */
 .call{background:linear-gradient(var(--tape),var(--tape)) center/100% 64px no-repeat var(--kraft);padding-block:clamp(44px,6vw,76px)}
 .card{background:var(--label);border-radius:14px;padding:clamp(26px,5vw,52px);box-shadow:0 8px 24px #3a281033}
-.card p{margin-top:10px;font-size:19px}
-.tel{display:inline-block;margin-top:14px;font:700 clamp(40px,5vw,60px)/1.05 "Archivo Narrow","Arial Narrow",sans-serif;color:var(--green);text-decoration:none;white-space:nowrap}
-.trial{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(28px,5vw,64px);align-items:center}
-.trial ol{margin:20px 0 0;padding-left:1.3em;font-size:18px}
+.trial{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(28px,5vw,64px)}
+.trial h3{font-size:23px;margin:22px 0 4px}
+.trial ol,.trial ul{margin:12px 0 0;padding-left:1.3em;font-size:18px}
 .trial li{padding:5px 0 5px 4px}
 .trial li::marker{font-weight:700;color:var(--green)}
-.write{display:inline-block;padding-block:8px;font-size:clamp(17px,2vw,20px);font-weight:700;color:#1f5f47;overflow-wrap:anywhere}
-.tel:hover{text-decoration:underline}
+.trial .btn{margin-top:26px}
+
+/* About */
+.about{padding-block:clamp(48px,7vw,88px)}
+.about .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:40px;align-items:start}
+.about p{font-size:19px;margin-top:14px;max-width:34em}
+.about p:first-child{margin-top:0}
+.facts{list-style:none;padding:0;margin:24px 0 0;display:flex;flex-wrap:wrap;gap:10px}
+.facts li{background:var(--pin);border-radius:99px;padding:8px 16px;font-weight:700;font-size:16px}
+
+/* Contact */
+.contact{background:var(--green);color:#fff;padding-block:clamp(48px,7vw,88px)}
+.contact .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:clamp(28px,5vw,64px);align-items:start}
+.contact .lead{color:#e2f0ea}
+.tel{display:inline-block;margin-top:22px;font:700 clamp(40px,5vw,60px)/1.05 "Archivo Narrow","Arial Narrow",sans-serif;color:#fff;text-decoration:none;white-space:nowrap}
+.tel:hover,.write:hover{text-decoration:underline}
+.write{display:inline-block;padding-block:8px;font-size:clamp(18px,2vw,21px);font-weight:700;color:#fff;overflow-wrap:anywhere}
+address{font-style:normal;margin-top:14px;color:#e2f0ea}
+form.card{color:var(--ink)}
+form h3{margin-bottom:6px}
+.f{display:grid;gap:6px;margin-top:16px;align-content:end}
+.f2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 16px}
+label{font-weight:700;font-size:16px}
+label small{font-weight:400;color:var(--muted)}
+input,select,textarea{font:inherit;font-size:16px;width:100%;min-height:48px;padding:10px 12px;border:1.5px solid #cfc5bc;border-radius:10px;background:#fff;color:var(--ink)}
+textarea{min-height:110px;resize:vertical}
+input:focus,select:focus,textarea:focus{border-color:var(--green);outline:2px solid #2f7d5f55}
+.err{color:#b3261e;font-size:15px;min-height:1em}
+.sent{margin-top:14px;padding:14px 16px;border-radius:10px;background:var(--pin);font-size:16px}
+form .btn{margin-top:18px;width:100%}
+
 footer{padding-block:26px 34px;color:var(--muted);font-size:15px}
-footer .in{display:flex;flex-wrap:wrap;gap:8px 28px;justify-content:space-between}
+footer .in{display:flex;flex-wrap:wrap;gap:8px 28px;justify-content:space-between;align-items:center}
 footer a{padding-block:8px}
+
+@media(max-width:860px){
+.steps{grid-template-columns:repeat(2,minmax(0,1fr))}
+.trial,.about .in,.contact .in{grid-template-columns:minmax(0,1fr)}
+}
 @media(max-width:760px){
 .hero{grid-template-columns:minmax(0,1fr);gap:0}
 .say{padding-block:22px 34px}.say p{font-size:18px}
-.acts .btn{flex:1 1 290px;white-space:nowrap}
+.acts .btn{flex:1 1 290px}
 .phones{min-height:min(84vw,430px)}
-.big,.more,.easy .in{grid-template-columns:minmax(0,1fr)}
-.more{gap:24px}.easy .in{gap:20px}
+.big,.more{grid-template-columns:minmax(0,1fr)}
+.more{gap:24px}
 .film video{aspect-ratio:9/16}.player{max-width:400px}
-.trial{grid-template-columns:minmax(0,1fr)}
 }
+@media(max-width:520px){.steps,.f2{grid-template-columns:minmax(0,1fr)}}
 </style>
 </head>
 <body>
-<header class="top">
-  <div class="in">
-    <div class="bar">
-      <div class="logo"><svg width="42" height="36" viewBox="0 0 42 36" aria-hidden="true"><rect width="42" height="36" rx="3" fill="#e3c294"/><path d="M17 0h8v36h-8zM0 12h42v8H0z" fill="#c9a46e"/><rect x="5" y="22" width="16" height="9" rx="1.5" fill="#fffdf8"/></svg>SmartLogement</div>
-      <button id="lang" type="button"><span lang="fr">English</span><span lang="en">Français</span></button>
+<nav class="nav" aria-label="Menu">
+  <div class="in bar">
+    <a class="logo" href="#top"><svg width="42" height="36" viewBox="0 0 42 36" aria-hidden="true"><rect width="42" height="36" rx="3" fill="#e3c294"/><path d="M17 0h8v36h-8zM0 12h42v8H0z" fill="#c9a46e"/><rect x="5" y="22" width="16" height="9" rx="1.5" fill="#fffdf8"/></svg>SmartLogement</a>
+    <div class="links">
+      <a href="#how"><span lang="fr">Mise en place</span><span lang="en">Getting started</span></a>
+      <a href="#features"><span lang="fr">Fonctions</span><span lang="en">Features</span></a>
+      <a href="#pilot"><span lang="fr">Essai gratuit</span><span lang="en">Free pilot</span></a>
+      <a href="#about"><span lang="fr">À propos</span><span lang="en">About</span></a>
+      <a href="#contact"><span lang="fr">Contact</span><span lang="en">Contact</span></a>
     </div>
-    <div class="hero">
-      <div class="say">
-        <h1><span lang="fr">Tout votre immeuble dans une seule appli.</span><span lang="en">Your whole building, in one app.</span></h1>
-        <p lang="fr">SmartLogement relie la gestion, le concierge et les locataires, en français et en anglais.</p>
-        <p lang="en">SmartLogement connects management, the concierge and tenants, in English and French.</p>
-        <p class="offer" lang="fr"><b>Essai gratuit de 30 jours dans un de vos immeubles.</b> Nous nous occupons de la mise en place.</p>
-        <p class="offer" lang="en"><b>Free 30-day trial in one of your buildings.</b> We take care of the setup.</p>
-        <div class="acts">
-          <a class="btn" href="tel:+14372271160"><span lang="fr">Demander une démo : 437-227-1160</span><span lang="en">Ask for a demo: 437-227-1160</span></a>
-          <button class="btn alt" id="watch" type="button"><svg width="16" height="18" viewBox="0 0 16 18" aria-hidden="true"><path d="M1 1l14 8-14 8z" fill="currentColor"/></svg><span lang="fr">Voir la vidéo (30 s)</span><span lang="en">Watch the video (30 s)</span></button>
-        </div>
-        <p class="mail" lang="fr">Ou écrivez à <a href="mailto:lorenzo@smartlogement.ca?subject=D%C3%A9mo%20SmartLogement">lorenzo@smartlogement.ca</a></p>
-        <p class="mail" lang="en">Or email <a href="mailto:lorenzo@smartlogement.ca?subject=SmartLogement%20demo">lorenzo@smartlogement.ca</a></p>
+    <button class="pill solid" id="lang" type="button"><span lang="fr">English</span><span lang="en">Français</span></button>
+  </div>
+</nav>
+
+<header class="top" id="top">
+  <div class="in hero">
+    <div class="say">
+      <h1><span lang="fr">Tout votre immeuble dans une seule appli.</span><span lang="en">Your whole building, in one app.</span></h1>
+      <p lang="fr">Entretien, réparations, avis et alertes urgentes pour vos immeubles, dans une seule appli bilingue.</p>
+      <p lang="en">Maintenance, repairs, notices and urgent alerts for your buildings, all in one bilingual app.</p>
+      <p class="offer" lang="fr"><b>Essai gratuit de 30 jours dans un de vos immeubles.</b> Nous nous occupons de la mise en place.</p>
+      <p class="offer" lang="en"><b>Free 30-day pilot in one of your buildings.</b> We take care of the setup.</p>
+      <div class="acts">
+        <a class="btn" href="#contact" data-want="pilot"><span lang="fr">Commencer l’essai gratuit de 30 jours</span><span lang="en">Start a free 30-day pilot</span></a>
+        <a class="btn alt" href="#contact" data-want="demo"><span lang="fr">Réserver une démo de 15 minutes</span><span lang="en">Book a 15-minute demo</span></a>
       </div>
-      <div class="phones"><div class="clip">
-        <img class="back" data-src="phone-noticeboard-*.webp" width="720" height="1433" alt="" >
-        <img class="front" data-src="phone-repairs-*.webp" width="720" height="1433" data-fr="L’écran des demandes de réparation dans l’appli" data-en="The repair requests screen in the app">
-      </div></div>
     </div>
+    <div class="phones"><div class="clip">
+      <img class="back" data-src="phone-noticeboard-*.webp" width="720" height="1433" alt="">
+      <img class="front" data-src="phone-repairs-*.webp" width="720" height="1433" data-fr="L’écran de gestion des demandes de réparation" data-en="The repair requests screen management uses">
+    </div></div>
   </div>
 </header>
+
 <main>
+<section class="how" id="how"><div class="in">
+  <h2><span lang="fr">Votre immeuble en ligne en une journée</span><span lang="en">Get your building on board in a day</span></h2>
+  <p class="lead" lang="fr">Vous n’avez rien à installer, et vos résidents n’ont ni appli à télécharger ni courriel à créer.</p>
+  <p class="lead" lang="en">There’s nothing for you to install, and nothing for your residents to download or sign up for.</p>
+  <ol class="steps" lang="fr">
+    <li><b>Nous préparons l’immeuble</b>Nous configurons l’appli pour votre immeuble et vous remettons son code QR.</li>
+    <li><b>Vous affichez le code QR</b>Dans le hall ou près des boîtes aux lettres.</li>
+    <li><b>Les résidents s’inscrivent en une minute</b>L’appli s’ouvre dans le navigateur du téléphone, sans téléchargement ni courriel.</li>
+    <li><b>Vous approuvez chaque membre</b>Seules les personnes que vous approuvez entrent. Chacun choisit le français ou l’anglais.</li>
+  </ol>
+  <ol class="steps" lang="en">
+    <li><b>We set up your building</b>We configure the app for your building and give you its QR code.</li>
+    <li><b>You post the QR code</b>In the lobby or by the mailboxes.</li>
+    <li><b>Residents join in a minute</b>The app opens in their phone’s browser, with no download and no email.</li>
+    <li><b>You approve each member</b>Only people you approve get in. Each one picks English or French.</li>
+  </ol>
+</div></section>
+
 <section class="film" id="film"><div class="in">
   <h2><span lang="fr">Voyez l’appli en 30 secondes</span><span lang="en">See the app in 30 seconds</span></h2>
-  <div class="player"><video id="vid" controls playsinline preload="metadata" src="video-fr-wide.mp4?v=2" poster="poster-fr-wide.jpg"></video>
+  <div class="player"><video id="vid" controls playsinline preload="metadata"></video>
     <button id="play" type="button"><svg width="34" height="38" viewBox="0 0 16 18" aria-hidden="true"><path d="M1 1l14 8-14 8z" fill="currentColor"/></svg><span lang="fr">Lire la vidéo</span><span lang="en">Play the video</span></button></div>
   <p><a id="file" href="video-fr-wide.mp4?v=2"><span lang="fr">La vidéo ne démarre pas? Ouvrez-la ici.</span><span lang="en">Video not starting? Open it here.</span></a></p>
 </div></section>
 
-<section class="do"><div class="in">
-  <h2><span lang="fr">L’entretien et les alertes au même endroit</span><span lang="en">Maintenance and alerts in one place</span></h2>
+<section class="do" id="features"><div class="in">
+  <h2><span lang="fr">Moins d’appels, plus de suivi</span><span lang="en">Fewer calls, better follow-up</span></h2>
   <div class="big">
     <div><div class="shot"><img data-src="repairs-*.jpg" width="936" height="672" data-fr="Une demande de réparation avec le logement, la date et le statut" data-en="A repair request with its unit, date and status"></div>
-      <h3><span lang="fr">Réparations</span><span lang="en">Repairs</span></h3>
-      <p lang="fr">Les locataires envoient une demande avec photo. Vous fixez la date et changez le statut, et le logement est avisé.</p>
-      <p lang="en">Tenants send a request with a photo. You set the date and update the status, and the unit is notified.</p></div>
+      <h3><span lang="fr">Demandes de réparation</span><span lang="en">Repair requests</span></h3>
+      <p lang="fr">Chaque demande arrive avec une photo et le numéro du logement. Vous fixez la date et changez le statut : le résident est avisé, et vous gardez une trace de chaque réparation.</p>
+      <p lang="en">Every request arrives with a photo and the unit number. You set the date and update the status: the resident is notified, and you keep a record of every repair.</p></div>
     <div><div class="shot"><img data-src="jobs-*.jpg" width="936" height="672" data-fr="La liste des tâches d’entretien et leurs rappels" data-en="The maintenance job list with its reminders"></div>
-      <h3><span lang="fr">Tâches d’entretien</span><span lang="en">Maintenance jobs</span></h3>
-      <p lang="fr">Bacs, filtres, inspections : planifiez chaque tâche une fois. L’appli la rappelle au concierge, à la gestion ou aux deux.</p>
-      <p lang="en">Bins, filters, inspections: plan each job once. The app reminds the concierge, management or both when it’s due.</p></div>
+      <h3><span lang="fr">Entretien récurrent</span><span lang="en">Recurring maintenance</span></h3>
+      <p lang="fr">Bacs, filtres, inspections : planifiez chaque tâche une seule fois. L’appli rappelle le concierge, la gestion ou les deux à l’échéance, pour que rien ne soit oublié.</p>
+      <p lang="en">Bins, filters, inspections: plan each job once. The app reminds the concierge, management or both when it’s due, so nothing slips.</p></div>
     <div><div class="shot"><img data-src="urgent-*.jpg" width="936" height="672" data-fr="Une alerte urgente : eau coupée" data-en="An urgent alert: water shut off"></div>
       <h3><span lang="fr">Alertes urgentes</span><span lang="en">Urgent alerts</span></h3>
-      <p lang="fr">Eau coupée ou panne de courant? Envoyez une seule alerte à tous les utilisateurs de l’appli.</p>
-      <p lang="en">Water shut off or power cut? Send one alert to everyone on the app.</p></div>
+      <p lang="fr">Eau coupée ou panne de courant? Une seule alerte joint tous les résidents sur l’appli, au lieu de cogner aux portes ou d’afficher des feuilles.</p>
+      <p lang="en">Water shut off or power cut? One alert reaches every resident on the app, instead of knocking on doors or taping up paper.</p></div>
   </div>
   <div class="more">
-    <div><h3><span lang="fr">Colis</span><span lang="en">Packages</span></h3>
-      <p lang="fr">Enregistrez un colis et le logement reçoit une alerte sur son téléphone.</p><p lang="en">Log a package and the unit gets an alert on their phone.</p></div>
+    <div><h3><span lang="fr">Avis de colis</span><span lang="en">Package alerts</span></h3>
+      <p lang="fr">Le concierge enregistre un colis et le logement est avisé. Moins de colis oubliés au comptoir.</p><p lang="en">The concierge logs a package and the unit is notified. Fewer parcels left sitting at the desk.</p></div>
     <div><h3><span lang="fr">Avis à l’immeuble</span><span lang="en">Building notices</span></h3>
-      <p lang="fr">Publiez une seule fois : les locataires sont avisés sur leur téléphone.</p><p lang="en">Post once, and tenants hear about it on their phones.</p></div>
+      <p lang="fr">Publiez une seule fois et chaque résident est avisé sur son téléphone, dans sa langue.</p><p lang="en">Post once, and every resident hears about it on their phone, in their language.</p></div>
     <div><h3><span lang="fr">Avis d’entrée</span><span lang="en">Entry notices</span></h3>
-      <p lang="fr">Indiquez la date, l’heure et le motif. Le locataire accepte ou demande un autre moment.</p><p lang="en">Send the date, time and reason. The tenant says OK or asks for another time.</p></div>
+      <p lang="fr">Envoyez la date, l’heure et le motif. Le résident accepte ou propose un autre moment, et la réponse reste dans l’appli.</p><p lang="en">Send the date, time and reason. The resident accepts or asks for another time, and the answer stays on record in the app.</p></div>
   </div>
 </div></section>
 
-<section class="easy"><div class="in">
-  <h2><span lang="fr">Simple pour vos locataires</span><span lang="en">Easy for your tenants</span></h2>
-  <ul lang="fr">
-    <li><b>Rien à télécharger</b>L’appli s’ouvre dans le navigateur du téléphone.</li>
-    <li><b>Aucun courriel requis</b>Ils scannent le code QR dans le hall, et la gestion approuve chaque nouveau membre.</li>
-    <li><b>Français ou anglais</b>Chacun choisit la langue de l’appli.</li>
-  </ul>
-  <ul lang="en">
-    <li><b>Nothing to download</b>The app opens in the phone’s browser.</li>
-    <li><b>No email needed</b>They scan the QR code in the lobby, and management approves each new member.</li>
-    <li><b>English or French</b>Each person picks the language of the app.</li>
-  </ul>
-</div></section>
-
-<section class="call"><div class="in"><div class="card trial">
+<section class="call" id="pilot"><div class="in"><div class="card trial">
   <div>
     <h2><span lang="fr">Essayez-la gratuitement pendant 30 jours</span><span lang="en">Try it free for 30 days</span></h2>
-    <ol lang="fr"><li>Choisissez un de vos immeubles.</li><li>Nous préparons l’appli pour vous.</li><li>Votre équipe et vos locataires l’utilisent pendant 30 jours.</li><li>À la fin, vous décidez de la suite.</li></ol>
-    <ol lang="en"><li>Pick one of your buildings.</li><li>We set up the app for you.</li><li>Your team and tenants use it for 30 days.</li><li>At the end, you decide what comes next.</li></ol>
+    <h3><span lang="fr">Ce qui est inclus</span><span lang="en">What’s included</span></h3>
+    <ul lang="fr"><li>L’appli complète dans un de vos immeubles</li><li>La mise en place faite pour vous</li><li>Votre équipe, le concierge et vos résidents</li><li>Aucuns frais pendant les 30 jours</li></ul>
+    <ul lang="en"><li>The full app in one of your buildings</li><li>Setup done for you</li><li>Your team, the concierge and your residents</li><li>No cost for the 30 days</li></ul>
   </div>
   <div>
-    <h3><span lang="fr">Réservez votre essai ou une démo de 15 minutes</span><span lang="en">Schedule your trial or a 15-minute demo</span></h3>
-    <a class="tel" href="tel:+14372271160">437-227-1160</a><br>
-    <a class="write" lang="fr" href="mailto:lorenzo@smartlogement.ca?subject=D%C3%A9mo%20SmartLogement">lorenzo@smartlogement.ca</a>
-    <a class="write" lang="en" href="mailto:lorenzo@smartlogement.ca?subject=SmartLogement%20demo">lorenzo@smartlogement.ca</a>
+    <h3><span lang="fr">Comment commencer</span><span lang="en">How to start</span></h3>
+    <ol lang="fr"><li>Choisissez un de vos immeubles.</li><li>Nous préparons l’appli pour vous.</li><li>Votre équipe et vos résidents l’utilisent pendant 30 jours.</li><li>À la fin, vous décidez de la suite.</li></ol>
+    <ol lang="en"><li>Pick one of your buildings.</li><li>We set up the app for you.</li><li>Your team and residents use it for 30 days.</li><li>At the end, you decide what comes next.</li></ol>
+    <a class="btn green" href="#contact" data-want="pilot"><span lang="fr">Commencer l’essai gratuit</span><span lang="en">Start my free pilot</span></a>
   </div>
 </div></div></section>
+
+<section class="about" id="about"><div class="in">
+  <h2><span lang="fr">À propos</span><span lang="en">About</span></h2>
+  <div>
+    <p lang="fr">SmartLogement a été fondée à Montréal par Lorenzo, pour les gestionnaires et les syndicats de copropriété d’immeubles bilingues, où la gestion, le concierge et les résidents ne parlent pas tous la même langue.</p>
+    <p lang="en">SmartLogement was founded in Montreal by Lorenzo, for property managers and condo boards of bilingual buildings, where management, the concierge and residents don’t all speak the same language.</p>
+    <p lang="fr">Chacun utilise l’appli en français ou en anglais, et tout le monde reçoit les mêmes avis, au même endroit.</p>
+    <p lang="en">Everyone uses the app in English or French, and everyone gets the same notices, in one place.</p>
+    <ul class="facts" lang="fr"><li>Fondée à Montréal</li><li>Français et anglais</li><li>Pour la gestion et les syndicats</li></ul>
+    <ul class="facts" lang="en"><li>Founded in Montreal</li><li>English and French</li><li>For managers and condo boards</li></ul>
+  </div>
+</div></section>
+
+<section class="contact" id="contact"><div class="in">
+  <div>
+    <h2><span lang="fr">Parlons de votre immeuble</span><span lang="en">Let’s talk about your building</span></h2>
+    <p class="lead" lang="fr">Réservez votre essai gratuit ou une démo de 15 minutes.</p>
+    <p class="lead" lang="en">Book your free pilot or a 15-minute demo.</p>
+    <a class="tel" href="tel:+14372271160">437-227-1160</a><br>
+    <a class="write" href="mailto:lorenzo@smartlogement.ca">lorenzo@smartlogement.ca</a>
+    <address>SmartLogement<br>1425 Rue Beaubien Est<br>Montréal, QC H2G 1B7</address>
+  </div>
+  <form class="card" id="form" novalidate>
+    <h3><span lang="fr">Écrivez-nous</span><span lang="en">Send us a message</span></h3>
+    <div class="f2">
+      <div class="f"><label for="fName"><span lang="fr">Votre nom</span><span lang="en">Your name</span></label><input id="fName" autocomplete="name"></div>
+      <div class="f"><label for="fCo"><span lang="fr">Entreprise ou immeuble</span><span lang="en">Company or building</span> <small lang="fr">facultatif</small><small lang="en">optional</small></label><input id="fCo" autocomplete="organization"></div>
+      <div class="f"><label for="fMail"><span lang="fr">Courriel</span><span lang="en">Email</span></label><input id="fMail" type="email" autocomplete="email"></div>
+      <div class="f"><label for="fPhone"><span lang="fr">Téléphone</span><span lang="en">Phone</span> <small lang="fr">facultatif</small><small lang="en">optional</small></label><input id="fPhone" type="tel" autocomplete="tel"></div>
+    </div>
+    <div class="f"><label for="fWant"><span lang="fr">Je souhaite</span><span lang="en">I’d like</span></label>
+      <select id="fWant">
+        <option value="pilot" data-fr="Commencer l’essai gratuit de 30 jours" data-en="To start a free 30-day pilot"></option>
+        <option value="demo" data-fr="Réserver une démo de 15 minutes" data-en="To book a 15-minute demo"></option>
+        <option value="question" data-fr="Poser une question" data-en="To ask a question"></option>
+      </select></div>
+    <div class="f"><label for="fMsg"><span lang="fr">Message</span><span lang="en">Message</span> <small lang="fr">facultatif</small><small lang="en">optional</small></label><textarea id="fMsg"></textarea></div>
+    <p class="err" id="fErr" role="alert"></p>
+    <button class="btn green" type="submit"><span lang="fr">Envoyer</span><span lang="en">Send</span></button>
+    <p class="sent" id="fSent" hidden></p>
+  </form>
+</div></section>
 </main>
+
 <footer><div class="in">
-  <span lang="fr">Les écrans montrent des données d’exemple.</span><span lang="en">Screens show sample data.</span>
-  <a href="https://smartlogement.ca/"><span lang="fr">Vous êtes locataire? Ouvrez l’appli</span><span lang="en">Are you a tenant? Open the app</span></a>
+  <a href="https://smartlogement.ca/"><span lang="fr">Résident? Ouvrez l’appli</span><span lang="en">Resident? Open the app</span></a>
+  <span lang="fr">Les écrans montrent des données d’exemple. © SmartLogement</span><span lang="en">Screens show sample data. © SmartLogement</span>
+  <a href="https://smartlogement.ca/privacy/"><span lang="fr">Politique de confidentialité</span><span lang="en">Privacy policy</span></a>
 </div></footer>
+
 <script>
 {
-// Language: #fr or #en in the address wins, otherwise the phone's language.
-const root=document.documentElement,vid=document.getElementById("vid"),small=matchMedia("(max-width:760px)");
-const pick=()=>{const h=location.hash.slice(1);return h==="fr"||h==="en"?h:(navigator.language||"").toLowerCase().startsWith("en")?"en":"fr"};
-let l;const play=document.getElementById("play");
+const root=document.documentElement,vid=document.getElementById("vid"),play=document.getElementById("play"),small=matchMedia("(max-width:760px)");
+const store={get(){try{return localStorage.getItem("sl-lang")}catch(e){return null}},set(v){try{localStorage.setItem("sl-lang",v)}catch(e){}}};
+// Language: #fr or #en in a link wins, then the visitor's last choice, then the phone's language.
+const pick=()=>{const h=location.hash.slice(1);if(h==="fr"||h==="en")return h;const s=store.get();if(s==="fr"||s==="en")return s;return (navigator.language||"").toLowerCase().startsWith("en")?"en":"fr"};
+let l;
 const film=()=>{const s=small.matches?"vertical":"wide",src=`video-${l}-${s}.mp4?v=2`;
   document.getElementById("file").href=src;
   if(vid.getAttribute("src")===src)return;
   play.hidden=false;vid.poster=`poster-${l}-${s}.jpg`;vid.src=src};
-const show=()=>{l=pick();root.lang=root.dataset.l=l;
-  document.title=l==="fr"?"SmartLogement pour gestionnaires":"SmartLogement for managers";
+const show=(next)=>{l=next||pick();root.lang=root.dataset.l=l;
+  document.title=l==="fr"?"SmartLogement : tout votre immeuble dans une seule appli":"SmartLogement: your whole building in one app";
   for(const i of document.querySelectorAll("img[data-src]")){i.src=i.dataset.src.replace("*",l);i.alt=i.dataset[l]||""}
+  for(const o of document.querySelectorAll("option[data-fr]"))o.textContent=o.dataset[l];
   vid.setAttribute("aria-label",l==="fr"?"Vidéo de présentation, 30 secondes":"Introduction video, 30 seconds");film()};
-addEventListener("hashchange",show);
-// Turning the phone swaps the video only if it hasn't started.
+addEventListener("hashchange",()=>{const h=location.hash.slice(1);if(h==="fr"||h==="en"){store.set(h);show(h)}});
 small.addEventListener("change",()=>{if(vid.paused&&!vid.currentTime)film()});
-document.getElementById("lang").onclick=()=>{location.hash=l==="fr"?"en":"fr"};
-document.getElementById("watch").onclick=()=>{vid.scrollIntoView({block:"center",behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth"});vid.play().catch(()=>{})};
+document.getElementById("lang").onclick=()=>{const n=l==="fr"?"en":"fr";store.set(n);show(n)};
 play.onclick=()=>{vid.focus();vid.play().catch(()=>{})};
 vid.addEventListener("play",()=>{play.hidden=true});
+
+// Buttons that lead to the form pick the right request.
+const want=document.getElementById("fWant");
+for(const a of document.querySelectorAll("[data-want]"))a.addEventListener("click",()=>{want.value=a.dataset.want});
+
+// The form opens the visitor's email app with the message filled in, addressed to Lorenzo.
+const form=document.getElementById("form"),err=document.getElementById("fErr"),sent=document.getElementById("fSent"),$=i=>document.getElementById(i).value.trim();
+form.addEventListener("submit",e=>{e.preventDefault();sent.hidden=true;
+  const name=$("fName"),mail=$("fMail");
+  if(!name){err.textContent=l==="fr"?"Ajoutez votre nom.":"Add your name.";return}
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)){err.textContent=l==="fr"?"Entrez une adresse courriel valide.":"Enter a valid email address.";return}
+  err.textContent="";
+  const what=want.options[want.selectedIndex].textContent;
+  const subj=(l==="fr"?"SmartLogement : ":"SmartLogement: ")+what+(($("fCo"))?" ("+$("fCo")+")":"");
+  const body=[(l==="fr"?"Nom : ":"Name: ")+name,(l==="fr"?"Entreprise ou immeuble : ":"Company or building: ")+($("fCo")||"-"),(l==="fr"?"Courriel : ":"Email: ")+mail,(l==="fr"?"Téléphone : ":"Phone: ")+($("fPhone")||"-"),"",$("fMsg")].join("\n");
+  location.href="mailto:lorenzo@smartlogement.ca?subject="+encodeURIComponent(subj)+"&body="+encodeURIComponent(body);
+  sent.textContent=l==="fr"?"Votre application de courriel devrait s’ouvrir avec votre message. Sinon, écrivez à lorenzo@smartlogement.ca ou appelez le 437-227-1160.":"Your email app should open with your message ready to send. If it doesn’t, write to lorenzo@smartlogement.ca or call 437-227-1160.";
+  sent.hidden=false});
 show();
 }
 </script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 </body>
 </html>
