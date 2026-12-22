@@ -3,6 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<script>
+// New visitors to smartlogement.ca see the website. Anyone using the app stays here:
+// join links (?join=), sign-in returns and app tabs (anything after ? or #), the home-screen and store apps,
+// and phones already signed in or holding a join code.
+(function(){try{
+  if(location.search||location.hash)return;
+  if(window.Capacitor||navigator.standalone||matchMedia("(display-mode: standalone)").matches||document.referrer.indexOf("android-app://")===0)return;
+  for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i)||"";if(/^sb-.*-auth-token/.test(k)||k==="sl-join-code")return}
+  location.replace("/gestion/");
+}catch(e){}})();
+</script>
 <title>SmartLogement</title>
 <meta name="description" content="Packages and notices for our building / Colis et avis pour notre immeuble">
 <meta name="theme-color" content="#2f7d5f">
