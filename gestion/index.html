@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SmartLogement pour gestionnaires</title>
-<meta name="claude:search" content="Landing page for building managers about SmartLogement, an app for apartment buildings. It has a 30-second video, app screens, the main benefits and a phone number to ask for a demonstration, in French or English. Green and cardboard-brown look. Also called a sales page or product page.">
-<meta name="description" content="Réparations, entretien, avis et colis : toute la gestion de votre immeuble dans une seule appli, en français et en anglais. Demandez une démonstration.">
+<meta name="claude:search" content="Landing page for building managers about SmartLogement, an app for apartment buildings. It has a 30-second video, app screens, the main benefits, a free 30-day trial offer, and a phone number and email address to ask for a demonstration, in French or English. Green and cardboard-brown look. Also called a sales page or product page.">
+<meta name="description" content="Réparations, entretien, avis et colis : toute la gestion de votre immeuble dans une seule appli, en français et en anglais. Essai gratuit de 30 jours dans un immeuble.">
 <meta name="theme-color" content="#2f7d5f">
 <link rel="icon" href="../icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -31,6 +31,8 @@ a{color:inherit}
 .say{padding-block:clamp(28px,6vw,84px) 72px}
 h1{font-size:clamp(42px,6.2vw,72px)}
 .say p{margin-top:22px;font-size:20px;color:#e2f0ea;max-width:31em}
+.say .offer{color:#fff}
+.say .mail{margin-top:16px;font-size:17px}
 .acts{display:flex;flex-wrap:wrap;gap:12px;margin-top:30px}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:54px;padding:10px 22px;border-radius:12px;border:2px solid #fff;background:#fff;color:#1f5f47;font:inherit;font-weight:700;text-decoration:none;cursor:pointer}
 .btn.alt{background:none;color:#fff}
@@ -41,7 +43,13 @@ h1{font-size:clamp(42px,6.2vw,72px)}
 .phones .front{width:60%;left:0;top:44px}
 .clip{position:absolute;inset:0;overflow:hidden}
 .film{background:linear-gradient(var(--tape),var(--tape)) center/100% 64px no-repeat var(--kraft);padding-block:clamp(36px,5vw,64px)}
-.film video{width:100%;aspect-ratio:16/9;max-width:980px;margin:auto;border-radius:14px;background:#33875c;box-shadow:0 10px 28px #3a281040}
+.film h2{text-align:center;margin-bottom:24px;color:#3a2810}
+.film p{text-align:center;margin-top:16px;font-size:15px;color:#3a2810}
+.player{position:relative;width:100%;max-width:980px;margin:auto}
+#play{position:absolute;inset:0;margin:auto;width:max-content;height:76px;display:flex;align-items:center;gap:16px;padding:0 28px;border:0;border-radius:99px;background:var(--label);color:#1f5f47;font:inherit;font-size:20px;font-weight:700;cursor:pointer;box-shadow:0 6px 22px #0d2b2080}
+@media(min-width:761px){#play{inset:auto auto 20% 6%}}
+#play[hidden]{display:none}
+.film video{width:100%;aspect-ratio:16/9;border-radius:14px;background:#33875c;box-shadow:0 10px 28px #3a281040}
 .do{padding-block:clamp(48px,7vw,88px)}
 h2{font-size:clamp(32px,4vw,44px)}
 .big{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px;margin-top:36px}
@@ -60,7 +68,12 @@ h3{font-size:27px;color:var(--green)}
 .call{background:linear-gradient(var(--tape),var(--tape)) center/100% 64px no-repeat var(--kraft);padding-block:clamp(44px,6vw,76px)}
 .card{background:var(--label);border-radius:14px;padding:clamp(26px,5vw,52px);box-shadow:0 8px 24px #3a281033}
 .card p{margin-top:10px;font-size:19px}
-.tel{display:inline-block;margin-top:14px;font:700 clamp(40px,8vw,76px)/1.05 "Archivo Narrow","Arial Narrow",sans-serif;color:var(--green);text-decoration:none;white-space:nowrap}
+.tel{display:inline-block;margin-top:14px;font:700 clamp(40px,5vw,60px)/1.05 "Archivo Narrow","Arial Narrow",sans-serif;color:var(--green);text-decoration:none;white-space:nowrap}
+.trial{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(28px,5vw,64px);align-items:center}
+.trial ol{margin:20px 0 0;padding-left:1.3em;font-size:18px}
+.trial li{padding:5px 0 5px 4px}
+.trial li::marker{font-weight:700;color:var(--green)}
+.write{display:inline-block;padding-block:8px;font-size:clamp(17px,2vw,20px);font-weight:700;color:#1f5f47;overflow-wrap:anywhere}
 .tel:hover{text-decoration:underline}
 footer{padding-block:26px 34px;color:var(--muted);font-size:15px}
 footer .in{display:flex;flex-wrap:wrap;gap:8px 28px;justify-content:space-between}
@@ -72,7 +85,8 @@ footer a{padding-block:8px}
 .phones{min-height:min(84vw,430px)}
 .big,.more,.easy .in{grid-template-columns:minmax(0,1fr)}
 .more{gap:24px}.easy .in{gap:20px}
-.film video{aspect-ratio:9/16;max-width:400px}
+.film video{aspect-ratio:9/16}.player{max-width:400px}
+.trial{grid-template-columns:minmax(0,1fr)}
 }
 </style>
 </head>
@@ -88,10 +102,14 @@ footer a{padding-block:8px}
         <h1><span lang="fr">Tout votre immeuble dans une seule appli.</span><span lang="en">Your whole building, in one app.</span></h1>
         <p lang="fr">SmartLogement relie la gestion, le concierge et les locataires, en français et en anglais.</p>
         <p lang="en">SmartLogement connects management, the concierge and tenants, in English and French.</p>
+        <p class="offer" lang="fr"><b>Essai gratuit de 30 jours dans un de vos immeubles.</b> Nous nous occupons de la mise en place.</p>
+        <p class="offer" lang="en"><b>Free 30-day trial in one of your buildings.</b> We take care of the setup.</p>
         <div class="acts">
           <a class="btn" href="tel:+14372271160"><span lang="fr">Demander une démo : 437-227-1160</span><span lang="en">Ask for a demo: 437-227-1160</span></a>
           <button class="btn alt" id="watch" type="button"><svg width="16" height="18" viewBox="0 0 16 18" aria-hidden="true"><path d="M1 1l14 8-14 8z" fill="currentColor"/></svg><span lang="fr">Voir la vidéo (30 s)</span><span lang="en">Watch the video (30 s)</span></button>
         </div>
+        <p class="mail" lang="fr">Ou écrivez à <a href="mailto:lorenzo@smartlogement.ca?subject=D%C3%A9mo%20SmartLogement">lorenzo@smartlogement.ca</a></p>
+        <p class="mail" lang="en">Or email <a href="mailto:lorenzo@smartlogement.ca?subject=SmartLogement%20demo">lorenzo@smartlogement.ca</a></p>
       </div>
       <div class="phones"><div class="clip">
         <img class="back" data-src="phone-noticeboard-*.webp" width="720" height="1433" alt="" >
@@ -101,7 +119,12 @@ footer a{padding-block:8px}
   </div>
 </header>
 <main>
-<section class="film" id="film"><div class="in"><video id="vid" controls playsinline preload="none"></video></div></section>
+<section class="film" id="film"><div class="in">
+  <h2><span lang="fr">Voyez l’appli en 30 secondes</span><span lang="en">See the app in 30 seconds</span></h2>
+  <div class="player"><video id="vid" controls playsinline preload="metadata" src="video-fr-wide.mp4" poster="poster-fr-wide.jpg"></video>
+    <button id="play" type="button"><svg width="34" height="38" viewBox="0 0 16 18" aria-hidden="true"><path d="M1 1l14 8-14 8z" fill="currentColor"/></svg><span lang="fr">Lire la vidéo</span><span lang="en">Play the video</span></button></div>
+  <p><a id="file" href="video-fr-wide.mp4"><span lang="fr">La vidéo ne démarre pas? Ouvrez-la ici.</span><span lang="en">Video not starting? Open it here.</span></a></p>
+</div></section>
 
 <section class="do"><div class="in">
   <h2><span lang="fr">L’entretien et les alertes au même endroit</span><span lang="en">Maintenance and alerts in one place</span></h2>
@@ -143,10 +166,18 @@ footer a{padding-block:8px}
   </ul>
 </div></section>
 
-<section class="call"><div class="in"><div class="card">
-  <h2><span lang="fr">Voyez-la dans votre immeuble</span><span lang="en">See it for your building</span></h2>
-  <p lang="fr">Appelez pour demander une démonstration.</p><p lang="en">Call to ask for a demonstration.</p>
-  <a class="tel" href="tel:+14372271160">437-227-1160</a>
+<section class="call"><div class="in"><div class="card trial">
+  <div>
+    <h2><span lang="fr">Essayez-la gratuitement pendant 30 jours</span><span lang="en">Try it free for 30 days</span></h2>
+    <ol lang="fr"><li>Choisissez un de vos immeubles.</li><li>Nous préparons l’appli pour vous.</li><li>Votre équipe et vos locataires l’utilisent pendant 30 jours.</li><li>À la fin, vous décidez de la suite.</li></ol>
+    <ol lang="en"><li>Pick one of your buildings.</li><li>We set up the app for you.</li><li>Your team and tenants use it for 30 days.</li><li>At the end, you decide what comes next.</li></ol>
+  </div>
+  <div>
+    <h3><span lang="fr">Réservez votre essai ou une démo de 15 minutes</span><span lang="en">Schedule your trial or a 15-minute demo</span></h3>
+    <a class="tel" href="tel:+14372271160">437-227-1160</a><br>
+    <a class="write" lang="fr" href="mailto:lorenzo@smartlogement.ca?subject=D%C3%A9mo%20SmartLogement">lorenzo@smartlogement.ca</a>
+    <a class="write" lang="en" href="mailto:lorenzo@smartlogement.ca?subject=SmartLogement%20demo">lorenzo@smartlogement.ca</a>
+  </div>
 </div></div></section>
 </main>
 <footer><div class="in">
@@ -158,10 +189,11 @@ footer a{padding-block:8px}
 // Language: #fr or #en in the address wins, otherwise the phone's language.
 const root=document.documentElement,vid=document.getElementById("vid"),small=matchMedia("(max-width:760px)");
 const pick=()=>{const h=location.hash.slice(1);return h==="fr"||h==="en"?h:(navigator.language||"").toLowerCase().startsWith("en")?"en":"fr"};
-let l;
+let l;const play=document.getElementById("play");
 const film=()=>{const s=small.matches?"vertical":"wide",src=`video-${l}-${s}.mp4`;
+  document.getElementById("file").href=src;
   if(vid.getAttribute("src")===src)return;
-  vid.poster=`poster-${l}-${s}.jpg`;vid.src=src};
+  play.hidden=false;vid.poster=`poster-${l}-${s}.jpg`;vid.src=src};
 const show=()=>{l=pick();root.lang=root.dataset.l=l;
   document.title=l==="fr"?"SmartLogement pour gestionnaires":"SmartLogement for managers";
   for(const i of document.querySelectorAll("img[data-src]")){i.src=i.dataset.src.replace("*",l);i.alt=i.dataset[l]||""}
@@ -171,6 +203,8 @@ addEventListener("hashchange",show);
 small.addEventListener("change",()=>{if(vid.paused&&!vid.currentTime)film()});
 document.getElementById("lang").onclick=()=>{location.hash=l==="fr"?"en":"fr"};
 document.getElementById("watch").onclick=()=>{vid.scrollIntoView({block:"center",behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth"});vid.play().catch(()=>{})};
+play.onclick=()=>{vid.focus();vid.play().catch(()=>{})};
+vid.addEventListener("play",()=>{play.hidden=true});
 show();
 }
 </script>
