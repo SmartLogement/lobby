@@ -121,9 +121,9 @@ footer a{padding-block:8px}
 <main>
 <section class="film" id="film"><div class="in">
   <h2><span lang="fr">Voyez l’appli en 30 secondes</span><span lang="en">See the app in 30 seconds</span></h2>
-  <div class="player"><video id="vid" controls playsinline preload="metadata" src="video-fr-wide.mp4" poster="poster-fr-wide.jpg"></video>
+  <div class="player"><video id="vid" controls playsinline preload="metadata" src="video-fr-wide.mp4?v=2" poster="poster-fr-wide.jpg"></video>
     <button id="play" type="button"><svg width="34" height="38" viewBox="0 0 16 18" aria-hidden="true"><path d="M1 1l14 8-14 8z" fill="currentColor"/></svg><span lang="fr">Lire la vidéo</span><span lang="en">Play the video</span></button></div>
-  <p><a id="file" href="video-fr-wide.mp4"><span lang="fr">La vidéo ne démarre pas? Ouvrez-la ici.</span><span lang="en">Video not starting? Open it here.</span></a></p>
+  <p><a id="file" href="video-fr-wide.mp4?v=2"><span lang="fr">La vidéo ne démarre pas? Ouvrez-la ici.</span><span lang="en">Video not starting? Open it here.</span></a></p>
 </div></section>
 
 <section class="do"><div class="in">
@@ -190,7 +190,7 @@ footer a{padding-block:8px}
 const root=document.documentElement,vid=document.getElementById("vid"),small=matchMedia("(max-width:760px)");
 const pick=()=>{const h=location.hash.slice(1);return h==="fr"||h==="en"?h:(navigator.language||"").toLowerCase().startsWith("en")?"en":"fr"};
 let l;const play=document.getElementById("play");
-const film=()=>{const s=small.matches?"vertical":"wide",src=`video-${l}-${s}.mp4`;
+const film=()=>{const s=small.matches?"vertical":"wide",src=`video-${l}-${s}.mp4?v=2`;
   document.getElementById("file").href=src;
   if(vid.getAttribute("src")===src)return;
   play.hidden=false;vid.poster=`poster-${l}-${s}.jpg`;vid.src=src};
