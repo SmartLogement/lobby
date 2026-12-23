@@ -6,6 +6,7 @@
 <title>SmartLogement</title>
 <meta name="claude:search" content="Bilingual marketing website for SmartLogement, a bilingual app for property managers and condo boards. It explains how a building gets on board in a day with a lobby QR code, shows the app's features with screenshots and a short video, offers a free 30-day pilot, introduces the founder and has a contact form. Forest green and cardboard-brown look with a French and English toggle. Also called a company website or landing page.">
 <meta name="description" content="SmartLogement, pour les gestionnaires et les syndicats de copropriété : réparations, entretien, avis, colis et alertes dans une seule appli, en français et en anglais. Essai gratuit de 30 jours dans un de vos immeubles.">
+<meta name="google" content="notranslate">
 <meta name="theme-color" content="#2f7d5f">
 <link rel="icon" href="../icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -298,8 +299,12 @@ footer a{padding-block:8px}
 {
 const root=document.documentElement,vid=document.getElementById("vid"),play=document.getElementById("play"),small=matchMedia("(max-width:760px)");
 const store={get(){try{return localStorage.getItem("sl-lang")}catch(e){return null}},set(v){try{localStorage.setItem("sl-lang",v)}catch(e){}}};
-// Language: #fr or #en in a link wins, then the visitor's last choice, then the phone's language.
-const pick=()=>{const h=location.hash.slice(1);if(h==="fr"||h==="en")return h;const s=store.get();if(s==="fr"||s==="en")return s;return (navigator.language||"").toLowerCase().startsWith("en")?"en":"fr"};
+const ok=v=>v==="fr"||v==="en";
+// Language: #fr, #en or ?lang= in a link wins, then the visitor's last choice, then the browser's language.
+const asked=()=>[location.hash.slice(1),new URLSearchParams(location.search).get("lang")].find(ok);
+// Keep the address in step with the language shown, so opening a #fr or #en link again always changes it.
+const stamp=v=>{try{const u=new URL(location.href);u.searchParams.set("lang",v);if(ok(u.hash.slice(1)))u.hash="";history.replaceState(null,"",u)}catch(e){}};
+const pick=()=>{const a=asked();if(a){store.set(a);stamp(a);return a}const s=store.get();if(ok(s))return s;return (navigator.language||"").toLowerCase().startsWith("en")?"en":"fr"};
 let l;
 const film=()=>{const s=small.matches?"vertical":"wide",src=`video-${l}-${s}.mp4?v=2`;
   document.getElementById("file").href=src;
@@ -310,9 +315,9 @@ const show=(next)=>{l=next||pick();root.lang=root.dataset.l=l;
   for(const i of document.querySelectorAll("img[data-src]")){i.src=i.dataset.src.replace("*",l);i.alt=i.dataset[l]||""}
   for(const o of document.querySelectorAll("option[data-fr]"))o.textContent=o.dataset[l];
   vid.setAttribute("aria-label",l==="fr"?"Vidéo de présentation, 30 secondes":"Introduction video, 30 seconds");film()};
-addEventListener("hashchange",()=>{const h=location.hash.slice(1);if(h==="fr"||h==="en"){store.set(h);show(h)}});
+addEventListener("hashchange",()=>{const h=location.hash.slice(1);if(ok(h)){store.set(h);stamp(h);show(h)}});
 small.addEventListener("change",()=>{if(vid.paused&&!vid.currentTime)film()});
-document.getElementById("lang").onclick=()=>{const n=l==="fr"?"en":"fr";store.set(n);show(n)};
+document.getElementById("lang").onclick=()=>{const n=l==="fr"?"en":"fr";store.set(n);stamp(n);show(n)};
 play.onclick=()=>{vid.focus();vid.play().catch(()=>{})};
 vid.addEventListener("play",()=>{play.hidden=true});
 
